@@ -72,7 +72,7 @@ fun CoverGradientBackground(url: String?, modifier: Modifier = Modifier, content
     val c3 by animateColorAsState(palette.getOrNull(2) ?: Color(0xFF142D42), tween(1750), label = "mesh-color-3")
     val transition = rememberInfiniteTransition(label = "cover-mesh")
     val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "mesh-phase")
-    Box(modifier.background(Color(0xFF111016))) {
+    Box(modifier.background(Color(0xFF08080A))) {
         Canvas(Modifier.matchParentSize()) {
             val radius = size.maxDimension * 0.88f
             drawCircle(
@@ -110,14 +110,14 @@ fun Modifier.springPress(onClick: () -> Unit): Modifier {
 
 @Composable
 fun SocioTheme(accent: Color, amoled: Boolean, content: @Composable () -> Unit) {
-    val bg = if (amoled) Color.Black else Color(0xFF111016)
+    val bg = if (amoled) Color.Black else Color(0xFF08080A)
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = accent,
             onPrimary = if (accent.luminance() > 0.3f) Color.Black else Color.White,
             secondaryContainer = accent.copy(alpha = 0.22f), onSecondaryContainer = accent,
             background = bg, surface = bg,
-            surfaceContainer = Color(0xCC1B1A22), surfaceVariant = Color(0xD924222D),
+            surfaceContainer = Color(0xCC141418), surfaceVariant = Color(0xD9141418),
             onSurfaceVariant = Color(0xFFB9B6C6)
         ),
         content = content

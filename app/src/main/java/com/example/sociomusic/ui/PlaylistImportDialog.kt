@@ -33,11 +33,11 @@ fun PlaylistImportDialog(vm: MainViewModel, close: () -> Unit) {
                 if (mode == 0) {
                     OutlinedTextField(
                         url, { url = it }, Modifier.fillMaxWidth(),
-                        label = { Text("Ссылка YouTube / YouTube Music") },
-                        placeholder = { Text("https://music.youtube.com/playlist?list=…") },
+                        label = { Text("Ссылка YouTube Music / SoundCloud") },
+                        placeholder = { Text("https://soundcloud.com/user/sets/playlist") },
                         minLines = 2
                     )
-                    Text("Будут импортированы доступные треки плейлиста. Видео, удалённые или недоступные в регионе элементы пропускаются.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Поддерживаются публичные плейлисты YouTube Music и SoundCloud. Недоступные элементы пропускаются.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     OutlinedTextField(
                         text, { text = it }, Modifier.fillMaxWidth(),
@@ -45,7 +45,7 @@ fun PlaylistImportDialog(vm: MainViewModel, close: () -> Unit) {
                         placeholder = { Text("The Weeknd - Blinding Lights\nDaft Punk - Instant Crush") },
                         minLines = 6
                     )
-                    Text("Одна композиция на строку. Приложение найдёт наиболее подходящий результат и добавит его в новый плейлист.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Одна композиция на строку. Приложение сначала ищет совпадения в SoundCloud и добавляет найденные треки в новый плейлист.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())

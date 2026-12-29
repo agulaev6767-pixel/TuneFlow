@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,17 +25,32 @@ private val moods = listOf(
 )
 
 @Composable
-fun SoundWave(playing: Boolean) {
+fun SoundWave(playing: Boolean, onStart: () -> Unit) {
     val color = MaterialTheme.colorScheme.primary
     val phase = if (playing) rememberInfiniteTransition(label = "wave").animateFloat(
-        0f, 6.283f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "phase"
+        0f, 6.283f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "phase"
     ).value else 0f
-    Canvas(Modifier.fillMaxWidth().height(72.dp)) {
-        val step = size.width / 32
-        repeat(32) { i ->
-            val h = size.height * (0.15f + 0.8f * kotlin.math.abs(kotlin.math.sin(i * 0.45f + phase)))
-            val x = step * (i + 0.5f)
-            drawLine(color, Offset(x, (size.height - h) / 2), Offset(x, (size.height + h) / 2), step * 0.4f, StrokeCap.Round)
+    Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val columns = 31
+            val rows = 9
+            val dx = size.width / (columns + 1)
+            val dy = size.height / (rows + 1)
+            repeat(columns) { xIndex ->
+                val x = dx * (xIndex + 1)
+                val envelope = kotlin.math.sin((xIndex.toFloat() / columns) * Math.PI).toFloat()
+                repeat(rows) { yIndex ->
+                    val wave = kotlin.math.sin(xIndex * .38f + phase + yIndex * .31f)
+                    val center = size.height / 2f + wave * size.height * .18f * envelope
+                    val y = dy * (yIndex + 1)
+                    val distance = kotlin.math.abs(y - center)
+                    val alpha = (1f - distance / (size.height * .42f)).coerceIn(.08f, .8f)
+                    drawCircle(color.copy(alpha = alpha), radius = if (playing) 2.4.dp.toPx() else 1.8.dp.toPx(), center = Offset(x, y))
+                }
+            }
+        }
+        FilledIconButton(onClick = onStart, modifier = Modifier.size(82.dp).springPress(onStart), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
+            Icon(if (playing) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow, "Запустить волну", modifier = Modifier.size(38.dp))
         }
     }
 }
@@ -54,11 +70,8 @@ fun WaveScreen(vm: MainViewModel) {
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Моя волна", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
-                SoundWave(player.isPlaying)
-                Button(onClick = { vm.startWave() }, modifier = Modifier.fillMaxWidth().height(64.dp).springPress { vm.startWave() }) {
-                    Icon(Icons.Filled.PlayArrow, null)
-                    Text("Запустить волну", style = MaterialTheme.typography.titleMedium)
-                }
+                SoundWave(player.isPlaying) { vm.startWave() }
+                Text("Запустить волну", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
                 if (status.isNotEmpty()) Text(status)
                 Text("Настроение", style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

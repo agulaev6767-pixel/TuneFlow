@@ -8,6 +8,8 @@ enum class PlayerStyle { NORMAL, VINYL, FULL }
 enum class SliderStyle { THIN, IOS, WAVE }
 enum class AccentTheme { AMOLED, CRIMSON, VIOLET, AQUA, SAKURA }
 enum class CoverFilter { NONE, MONO, SEPIA, SATURATE }
+enum class SearchPriority { ALL, SOUNDCLOUD, YOUTUBE_MUSIC }
+enum class AudioQuality { AUTO, HIGH, STANDARD }
 
 data class AppSettings(
     val playerStyle: PlayerStyle = PlayerStyle.NORMAL,
@@ -16,7 +18,12 @@ data class AppSettings(
     val coverFilter: CoverFilter = CoverFilter.NONE,
     val accentFromCover: Boolean = true,
     val glassStrength: Float = 0.62f,
-    val centeredTitle: Boolean = true
+    val centeredTitle: Boolean = true,
+    val glassOpacity: Float = 0.72f,
+    val glassBlur: Float = 0.55f,
+    val searchPriority: SearchPriority = SearchPriority.ALL,
+    val audioQuality: AudioQuality = AudioQuality.AUTO,
+    val autoLyrics: Boolean = true
 )
 
 class SettingsStore(context: Context) {
@@ -32,7 +39,12 @@ class SettingsStore(context: Context) {
         read("theme", AccentTheme.AMOLED), read("filter", CoverFilter.NONE),
         prefs.getBoolean("coverAccent", true),
         prefs.getFloat("glassStrength", 0.62f),
-        prefs.getBoolean("centeredTitle", true)
+        prefs.getBoolean("centeredTitle", true),
+        prefs.getFloat("glassOpacity", 0.72f),
+        prefs.getFloat("glassBlur", 0.55f),
+        read("searchPriority", SearchPriority.ALL),
+        read("audioQuality", AudioQuality.AUTO),
+        prefs.getBoolean("autoLyrics", true)
     )
 
     fun update(value: AppSettings) {
@@ -41,7 +53,12 @@ class SettingsStore(context: Context) {
             .putString("theme", value.theme.name).putString("filter", value.coverFilter.name)
             .putBoolean("coverAccent", value.accentFromCover)
             .putFloat("glassStrength", value.glassStrength.coerceIn(0.15f, 0.95f))
-            .putBoolean("centeredTitle", value.centeredTitle).apply()
+            .putBoolean("centeredTitle", value.centeredTitle)
+            .putFloat("glassOpacity", value.glassOpacity.coerceIn(0.1f, 1f))
+            .putFloat("glassBlur", value.glassBlur.coerceIn(0f, 1f))
+            .putString("searchPriority", value.searchPriority.name)
+            .putString("audioQuality", value.audioQuality.name)
+            .putBoolean("autoLyrics", value.autoLyrics).apply()
         _settings.value = value
     }
 

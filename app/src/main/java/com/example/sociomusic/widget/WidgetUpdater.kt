@@ -26,7 +26,7 @@ data class WidgetData(
     val title: String = "SocioMusic", val artist: String = "Включите трек",
     val art: Bitmap? = null, val background: Bitmap? = null,
     val playing: Boolean = false, val liked: Boolean = false, val text: String = "",
-    val previousLine: String = "", val activeLine: String = "", val nextLine: String = ""
+    val previousLine: String = "", val activeLine: String = "", val nextLine: String = "", val nextLine2: String = ""
 )
 
 object WidgetHub {
@@ -73,7 +73,7 @@ class WidgetUpdater(private val app: App, private val player: Player, parent: Co
         }
         scope.launch {
             current.collectLatest { t ->
-                WidgetHub.update(app) { it.copy(title = t.title, artist = t.artist, art = null, background = null, previousLine = "", activeLine = "", nextLine = "") }
+                WidgetHub.update(app) { it.copy(title = t.title, artist = t.artist, art = null, background = null, previousLine = "", activeLine = "", nextLine = "", nextLine2 = "") }
                 val art = loadArtwork(t)
                 val blur = art?.let { makeSoftBlur(it) }
                 WidgetHub.update(app) { it.copy(art = art, background = blur) }
@@ -106,17 +106,18 @@ class WidgetUpdater(private val app: App, private val player: Player, parent: Co
             val previous = synced.getOrNull(i - 1)?.text.orEmpty()
             val active = synced.getOrNull(i)?.text ?: "♪"
             val next = synced.getOrNull(i + 1)?.text.orEmpty()
+            val next2 = synced.getOrNull(i + 2)?.text.orEmpty()
             WidgetHub.update(app) {
-                it.copy(text = active, previousLine = previous, activeLine = active, nextLine = next)
+                it.copy(text = active, previousLine = previous, activeLine = active, nextLine = next, nextLine2 = next2)
             }
             return
         }
         val fallback = when {
             loading -> "Ищем текст…"
-            else -> lyrics?.plain?.lines()?.filter { it.isNotBlank() }?.take(3)?.joinToString("\\n")
+            else -> lyrics?.plain?.lines()?.filter { it.isNotBlank() }?.take(3)?.joinToString("\n")
                 ?: "Текст не найден"
         }
-        WidgetHub.update(app) { it.copy(text = fallback, previousLine = "", activeLine = fallback, nextLine = "") }
+        WidgetHub.update(app) { it.copy(text = fallback, previousLine = "", activeLine = fallback, nextLine = "", nextLine2 = "") }
     }
 
     private suspend fun loadArtwork(track: Track): Bitmap? = withContext(Dispatchers.IO) {

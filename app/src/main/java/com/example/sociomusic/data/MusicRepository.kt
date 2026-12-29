@@ -28,7 +28,7 @@ class MusicRepository(
         lines.forEachIndexed { index, line ->
             val query = line.trim()
             if (query.isNotEmpty()) {
-                val results = source.search(query, WaveSource.ALL)
+                val results = source.search(query, WaveSource.SOUNDCLOUD)
                 val best = results.firstOrNull()
                 if (best != null) importedTracks += best
             }
@@ -52,6 +52,64 @@ class MusicRepository(
     val favorites: Flow<List<Track>> = dao.favorites().asTracks()
     val recent: Flow<List<Track>> = dao.recent().asTracks()
     val playlists = dao.playlists()
+    val playlistArtworks = dao.playlistArtworks()
+    val historyCount = dao.historyCount()
+    val favoriteCount = dao.favoriteCount()
+    val playlistCount = dao.playlistCount()
+
+    suspend fun clearHistory() = dao.clearHistory()
+
+    suspend fun exportBackup(): String {
+        val root = org.json.JSONObject()
+        root.put("version", 1)
+        val prefs = settings.settings.value
+        root.put("settings", org.json.JSONObject().apply {
+            put("playerStyle", prefs.playerStyle.name); put("slider", prefs.slider.name); put("theme", prefs.theme.name)
+            put("coverFilter", prefs.coverFilter.name); put("accentFromCover", prefs.accentFromCover)
+            put("centeredTitle", prefs.centeredTitle); put("glassOpacity", prefs.glassOpacity); put("glassBlur", prefs.glassBlur)
+            put("searchPriority", prefs.searchPriority.name); put("audioQuality", prefs.audioQuality.name); put("autoLyrics", prefs.autoLyrics)
+        })
+        root.put("tracks", org.json.JSONArray().apply { dao.allTracks().forEach { t -> put(org.json.JSONObject().apply {
+            put("id", t.id); put("title", t.title); put("artist", t.artist); put("durationSec", t.durationSec); put("artworkUrl", t.artworkUrl); put("source", t.source)
+        }) } })
+        root.put("favorites", org.json.JSONArray().apply { dao.allFavorites().forEach { put(org.json.JSONObject().put("trackId", it.trackId).put("addedAt", it.addedAt)) } })
+        root.put("history", org.json.JSONArray().apply { dao.allHistory().forEach { put(org.json.JSONObject().put("trackId", it.trackId).put("playedAt", it.playedAt)) } })
+        root.put("playlists", org.json.JSONArray().apply { dao.allPlaylists().forEach { put(org.json.JSONObject().put("id", it.id).put("name", it.name)) } })
+        root.put("playlistTracks", org.json.JSONArray().apply { dao.allPlaylistTracks().forEach { put(org.json.JSONObject().put("playlistId", it.playlistId).put("trackId", it.trackId).put("addedAt", it.addedAt)) } })
+        return root.toString(2)
+    }
+
+    suspend fun importBackup(json: String) {
+        val root = org.json.JSONObject(json)
+        require(root.optInt("version") == 1) { "Неподдерживаемая версия резервной копии" }
+        fun array(name: String) = root.optJSONArray(name) ?: org.json.JSONArray()
+        val tracks = (0 until array("tracks").length()).map { i -> array("tracks").getJSONObject(i).let { o ->
+            TrackEntity(o.getString("id"), o.optString("title"), o.optString("artist"), o.optLong("durationSec"), o.optString("artworkUrl").takeIf { it != "null" && it.isNotBlank() }, o.optString("source"))
+        } }
+        val favorites = (0 until array("favorites").length()).map { i -> array("favorites").getJSONObject(i).let { FavoriteEntity(it.getString("trackId"), it.optLong("addedAt")) } }
+        val history = (0 until array("history").length()).map { i -> array("history").getJSONObject(i).let { HistoryEntity(it.getString("trackId"), it.optLong("playedAt")) } }
+        val playlists = (0 until array("playlists").length()).map { i -> array("playlists").getJSONObject(i).let { PlaylistEntity(it.getLong("id"), it.getString("name")) } }
+        val playlistTracks = (0 until array("playlistTracks").length()).map { i -> array("playlistTracks").getJSONObject(i).let { PlaylistTrackEntity(it.getLong("playlistId"), it.getString("trackId"), it.optLong("addedAt")) } }
+        dao.restoreData(tracks, favorites, history, playlists, playlistTracks)
+        root.optJSONObject("settings")?.let { o ->
+            fun <T : Enum<T>> enumValue(values: Array<T>, key: String, fallback: T): T = values.firstOrNull { it.name == o.optString(key) } ?: fallback
+            val old = settings.settings.value
+            settings.update(old.copy(
+                playerStyle = enumValue(PlayerStyle.values(), "playerStyle", old.playerStyle),
+                slider = enumValue(SliderStyle.values(), "slider", old.slider),
+                theme = enumValue(AccentTheme.values(), "theme", old.theme),
+                coverFilter = enumValue(CoverFilter.values(), "coverFilter", old.coverFilter),
+                accentFromCover = o.optBoolean("accentFromCover", old.accentFromCover),
+                centeredTitle = o.optBoolean("centeredTitle", old.centeredTitle),
+                glassOpacity = o.optDouble("glassOpacity", old.glassOpacity.toDouble()).toFloat(),
+                glassBlur = o.optDouble("glassBlur", old.glassBlur.toDouble()).toFloat(),
+                searchPriority = enumValue(SearchPriority.values(), "searchPriority", old.searchPriority),
+                audioQuality = enumValue(AudioQuality.values(), "audioQuality", old.audioQuality),
+                autoLyrics = o.optBoolean("autoLyrics", old.autoLyrics)
+            ))
+        }
+    }
+
 
     fun isFavorite(id: String) = dao.isFavorite(id)
 

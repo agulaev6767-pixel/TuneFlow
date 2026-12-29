@@ -1,6 +1,7 @@
 package com.example.sociomusic.data.remote
 
 import com.example.sociomusic.data.AudioSource
+import com.example.sociomusic.data.AudioQuality
 import com.example.sociomusic.data.Track
 import com.example.sociomusic.data.WaveSource
 import kotlinx.coroutines.*
@@ -36,16 +37,19 @@ class MusicSource {
             .let { tracks -> if (sourceMode == WaveSource.OFFICIAL) tracks.filter { it.source == "YouTube Music" } else tracks }
     }
 
-    /** Извлекает все доступные элементы YouTube-плейлиста через NewPipeExtractor. */
-    suspend fun importYoutubePlaylist(url: String): Pair<String, List<Track>> = withContext(Dispatchers.IO) {
+    /** Извлекает все доступные элементы YouTube или SoundCloud-плейлиста через NewPipeExtractor. */
+    suspend fun importPlaylist(url: String): Pair<String, List<Track>> = withContext(Dispatchers.IO) {
         val input = url.trim()
-        require(input.startsWith("https://www.youtube.com/playlist") ||
-            input.startsWith("https://music.youtube.com/playlist") ||
-            input.startsWith("https://youtube.com/playlist") ||
-            input.startsWith("https://m.youtube.com/playlist")) { "Вставьте ссылку на YouTube / YouTube Music плейлист" }
-        val normalized = input.replace("https://music.youtube.com/playlist", "https://www.youtube.com/playlist")
-            .replace("https://m.youtube.com/playlist", "https://www.youtube.com/playlist")
-        val extractor = ServiceList.YouTube.getPlaylistExtractor(normalized)
+        val service = when {
+            input.startsWith("https://soundcloud.com/") || input.startsWith("http://soundcloud.com/") -> ServiceList.SoundCloud
+            input.startsWith("https://www.youtube.com/playlist") || input.startsWith("https://music.youtube.com/playlist") ||
+                input.startsWith("https://youtube.com/playlist") || input.startsWith("https://m.youtube.com/playlist") -> ServiceList.YouTube
+            else -> throw IllegalArgumentException("Поддерживаются ссылки на YouTube Music и SoundCloud")
+        }
+        val normalized = if (service == ServiceList.YouTube) input
+            .replace("https://music.youtube.com/playlist", "https://www.youtube.com/playlist")
+            .replace("https://m.youtube.com/playlist", "https://www.youtube.com/playlist") else input
+        val extractor = service.getPlaylistExtractor(normalized)
         extractor.fetchPage()
         val title = runCatching { extractor.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Импортированный плейлист"
         val collected = LinkedHashMap<String, Track>()
@@ -59,7 +63,7 @@ class MusicSource {
                     artist = item.uploaderName.orEmpty().removeSuffix(" - Topic"),
                     durationSec = item.duration.coerceAtLeast(0),
                     artworkUrl = highResolutionArtwork(item.url, item.thumbnails.maxByOrNull { it.height }?.url),
-                    source = "YouTube Music"
+                    source = if (service == ServiceList.SoundCloud) "SoundCloud" else "YouTube Music"
                 )
                 collected.putIfAbsent(track.id, track)
             }
@@ -69,6 +73,8 @@ class MusicSource {
         }
         title to collected.values.toList()
     }
+
+    suspend fun importYoutubePlaylist(url: String): Pair<String, List<Track>> = importPlaylist(url)
 
     private inline fun <T> attempt(block: () -> T): Result<T> = try {
         Result.success(block())
@@ -101,24 +107,30 @@ class MusicSource {
     }
 
     /** Блокирующий вызов: только из фонового потока (его же использует плеер). */
-    fun resolveBlocking(trackId: String): AudioSource {
-        cache[trackId]?.let { (source, time) ->
+    fun resolveBlocking(trackId: String, quality: AudioQuality = AudioQuality.AUTO): AudioSource {
+        val cacheKey = "$trackId:${quality.name}"
+        cache[cacheKey]?.let { (source, time) ->
             if (System.currentTimeMillis() - time < 30 * 60_000) return source
         }
         val streams = StreamInfo.getInfo(trackId).audioStreams.filter { it.isUrl }
-        val progressive = streams
-            .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-            .maxByOrNull { it.averageBitrate }
+        val progressiveStreams = streams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+        val progressive = when (quality) {
+            AudioQuality.HIGH -> progressiveStreams.maxByOrNull { it.averageBitrate }
+            AudioQuality.STANDARD -> progressiveStreams.minByOrNull { kotlin.math.abs(it.averageBitrate - 128_000) }
+            AudioQuality.AUTO -> progressiveStreams.maxByOrNull { it.averageBitrate }
+        }
         // Opus внутри HLS ExoPlayer не играет
-        val best = progressive ?: streams
-            .filter { it.deliveryMethod == DeliveryMethod.HLS && it.format != MediaFormat.OPUS }
-            .maxByOrNull { it.averageBitrate }
+        val hlsStreams = streams.filter { it.deliveryMethod == DeliveryMethod.HLS && it.format != MediaFormat.OPUS }
+        val best = progressive ?: when (quality) {
+            AudioQuality.STANDARD -> hlsStreams.minByOrNull { kotlin.math.abs(it.averageBitrate - 128_000) }
+            else -> hlsStreams.maxByOrNull { it.averageBitrate }
+        }
             ?: throw IOException("Нет доступного аудиопотока")
         val result = AudioSource(best.content, best.deliveryMethod == DeliveryMethod.HLS)
-        cache[trackId] = result to System.currentTimeMillis()
+        cache[cacheKey] = result to System.currentTimeMillis()
         return result
     }
 
     /** Вызывать при ошибке 403, чтобы получить свежую ссылку. */
-    fun invalidate(trackId: String) { cache.remove(trackId) }
+    fun invalidate(trackId: String) { cache.keys.removeAll { it.startsWith("$trackId:") } }
 }

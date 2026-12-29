@@ -37,3 +37,5 @@ data class PlaylistEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val
     )]
 )
 data class PlaylistTrackEntity(val playlistId: Long, val trackId: String, val addedAt: Long)
+
+data class PlaylistArtwork(val playlistId: Long, val artworkUrl: String?)

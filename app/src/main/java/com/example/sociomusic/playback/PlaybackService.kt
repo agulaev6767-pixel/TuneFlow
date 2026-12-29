@@ -32,7 +32,7 @@ class PlaybackService : MediaSessionService() {
         val data = DefaultDataSource.Factory(
             this, OkHttpDataSource.Factory(app.http).setUserAgent(USER_AGENT)
         )
-        val sources = LazyMediaSourceFactory(DefaultMediaSourceFactory(data), app.musicSource, executor)
+        val sources = LazyMediaSourceFactory(DefaultMediaSourceFactory(data), app.musicSource, executor) { app.repository.settings.settings.value.audioQuality }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(sources)
             .setAudioAttributes(

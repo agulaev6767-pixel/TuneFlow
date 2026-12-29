@@ -90,10 +90,10 @@ fun MiniPlayer(vm: MainViewModel, onOpen: () -> Unit) {
     }
     CoverGradientBackground(track.artworkUrl, Modifier.padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp))) {
     Box {
-        Cover(track.artworkUrl, Modifier.fillMaxWidth().height(72.dp).blur((settings.glassStrength * 18f).dp))
+        Cover(track.artworkUrl, Modifier.fillMaxWidth().height(72.dp).blur((settings.glassBlur * 22f).dp))
     Column(
         Modifier.fillMaxWidth()
-            .background(Color.Black.copy(alpha = settings.glassStrength))
+            .background(Color.Black.copy(alpha = settings.glassOpacity))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
             .clickable(onClick = onOpen)
     ) {

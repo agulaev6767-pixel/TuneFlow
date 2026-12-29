@@ -1,87 +1,100 @@
 package com.example.sociomusic.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import androidx.navigation.compose.*
 import com.example.sociomusic.data.AccentTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.*
 
 @Composable
 fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, onOpened: () -> Unit = {}) {
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val tabs = listOf(
-        Triple("wave", "Волна", Icons.Filled.GraphicEq), Triple("search", "Поиск", Icons.Filled.Search),
-        Triple("library", "Медиатека", Icons.Filled.LibraryMusic), Triple("style", "Оформление", Icons.Filled.Palette)
+        Triple("wave", "Волна", Icons.Filled.GraphicEq),
+        Triple("search", "Поиск", Icons.Filled.Search),
+        Triple("library", "Медиатека", Icons.Filled.LibraryMusic)
     )
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val track by remember { vm.player.state.map { it.track }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(null)
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val track by remember { vm.player.state.map { it.track }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     val cover = rememberCoverColor(if (settings.accentFromCover) track?.artworkUrl else null)
-    val accent by animateColorAsState(cover ?: settings.theme.accent(), tween(700), label = "accent")
+    val accent by androidx.compose.animation.animateColorAsState(cover ?: settings.theme.accent(), tween(700), label = "accent")
+    val mainRoute = route in listOf("wave", "search", "library")
 
     SocioTheme(accent, settings.theme == AccentTheme.AMOLED) {
-    Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .background(Brush.verticalGradient(0f to accent.copy(alpha = 0.28f), 0.55f to Color.Transparent))
-    ) {
-    Scaffold(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground, bottomBar = {
-        if (tabs.any { it.first == route }) Column {
-            MiniPlayer(vm) { nav.navigate("player") { launchSingleTop = true } }
-            NavigationBar {
-                tabs.forEach { (id, label, icon) ->
-                    NavigationBarItem(
-                        selected = route == id,
-                        onClick = {
-                            nav.navigate(id) {
-                                popUpTo("wave") { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).background(Brush.verticalGradient(0f to accent.copy(alpha = .16f), .55f to Color.Transparent))) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                topBar = {
+                    if (mainRoute) Row(Modifier.fillMaxWidth().height(48.dp).padding(end = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { nav.navigate("profile") { launchSingleTop = true } }) {
+                            Icon(Icons.Filled.Person, "Профиль и настройки", tint = Color.White)
+                        }
+                    }
+                },
+                bottomBar = {
+                    if (mainRoute) Column {
+                        MiniPlayer(vm) { nav.navigate("player") { launchSingleTop = true } }
+                        NavigationBar(containerColor = Color(0xFF0D0D10)) {
+                            tabs.forEach { (id, label, icon) ->
+                                NavigationBarItem(selected = route == id, onClick = {
+                                    nav.navigate(id) { popUpTo("wave") { saveState = true }; launchSingleTop = true; restoreState = true }
+                                }, icon = { Icon(icon, null) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.Black, selectedTextColor = Color.White, indicatorColor = Color.White.copy(alpha = .14f), unselectedIconColor = Color(0xFF888891), unselectedTextColor = Color(0xFF888891)))
                             }
-                        },
-                        icon = { Icon(icon, null) },
-                        label = { Text(label) }
-                    )
+                        }
+                    }
+                }
+            ) { padding ->
+                NavHost(
+                    navController = nav,
+                    startDestination = "wave",
+                    modifier = Modifier.padding(padding),
+                    enterTransition = { fadeIn(tween(220)) + scaleIn(initialScale = .96f, animationSpec = tween(220)) },
+                    exitTransition = { fadeOut(tween(160)) + scaleOut(targetScale = .985f, animationSpec = tween(160)) },
+                    popEnterTransition = { fadeIn(tween(220)) + scaleIn(initialScale = .96f, animationSpec = tween(220)) },
+                    popExitTransition = { fadeOut(tween(160)) + scaleOut(targetScale = .985f, animationSpec = tween(160)) }
+                ) {
+                    composable("wave") { HomeScreen(vm) }
+                    composable("library") { LibraryScreen(vm) { id -> nav.navigate("playlist/$id") } }
+                    composable("search") { SearchScreen(vm) { id -> nav.navigate("playlist/$id") } }
+                    composable("profile") { ProfileScreen(vm) { nav.popBackStack() } }
+                    composable("playlist/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                        val id = entry.arguments?.getLong("id") ?: -1L
+                        val playlist = playlists.firstOrNull { it.id == id }
+                        if (playlist != null) PlaylistDetailScreen(vm, playlist) { nav.popBackStack() }
+                        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Плейлист не найден", color = Color.White) }
+                    }
+                    composable("player") { NowPlayingScreen(vm, { nav.popBackStack() }) { nav.navigate("lyrics") { launchSingleTop = true } } }
+                    composable("lyrics") { LyricsScreen(vm) { nav.popBackStack() } }
+                }
+                LaunchedEffect(openLyrics) {
+                    if (openLyrics) { nav.navigate("lyrics") { launchSingleTop = true }; onOpened() }
                 }
             }
         }
-    }) { padding ->
-        NavHost(
-            nav, startDestination = "wave", modifier = Modifier.padding(padding),
-        ) {
-            composable("wave") { HomeScreen(vm) }
-            composable("library") { LibraryScreen(vm) }
-            composable("style") { StyleScreen(vm) }
-            composable("search") { SearchScreen(vm) }
-            composable("player") {
-                NowPlayingScreen(vm, { nav.popBackStack() }) { nav.navigate("lyrics") { launchSingleTop = true } }
-            }
-            composable("lyrics") { LyricsScreen(vm) { nav.popBackStack() } }
-        }
-        LaunchedEffect(openLyrics) {
-            if (openLyrics) {
-                nav.navigate("lyrics") { launchSingleTop = true }
-                onOpened()
-            }
-        }
-    }
-    }
     }
 }

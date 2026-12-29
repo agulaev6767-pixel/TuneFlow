@@ -19,7 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sociomusic.data.*
 
 @Composable
-fun SearchScreen(vm: MainViewModel) {
+fun SearchScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
     val query by vm.query.collectAsStateWithLifecycle()
     val state by vm.search.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
@@ -56,7 +56,7 @@ fun SearchScreen(vm: MainViewModel) {
         }
         if (filter == "Все" || filter == "Плейлисты") {
             items(playlists.filter { it.name.contains(query, ignoreCase = true) }) { p ->
-                TextButton(onClick = { vm.openedPlaylist.value = p }) { Text("Мой плейлист: ${p.name}") }
+                TextButton(onClick = { vm.openPlaylist(p); onOpenPlaylist(p.id) }) { Text("Мой плейлист: ${p.name}") }
             }
         }
         if (filter == "Все" || filter == "Треки") {
@@ -68,14 +68,5 @@ fun SearchScreen(vm: MainViewModel) {
         }
     }
     adding?.let { PlaylistDialog(vm, it) { adding = null } }
-    val opened by vm.openedPlaylist.collectAsStateWithLifecycle()
-    val tracks by vm.playlistTracks.collectAsStateWithLifecycle()
-    opened?.let { p ->
-        AlertDialog(
-            onDismissRequest = { vm.openedPlaylist.value = null },
-            title = { Text(p.name) },
-            text = { LazyColumn { itemsIndexed(tracks) { i, t -> TrackRow(t, { vm.player.play(tracks, i) }) } } },
-            confirmButton = { TextButton(onClick = { vm.openedPlaylist.value = null }) { Text("Закрыть") } }
-        )
-    }
+
 }

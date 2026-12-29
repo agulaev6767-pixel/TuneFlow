@@ -24,21 +24,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val query = MutableStateFlow("")
     private val current = player.state.map { it.track }.distinctUntilChangedBy { it?.id }
 
-    val search = query.map { it.trim() }.distinctUntilChanged().debounce(500)
-        .transformLatest { q ->
-            if (q.isEmpty()) emit(SearchState()) else {
-                emit(SearchState(loading = true))
-                emit(
-                    try {
-                        SearchState(results = repo.search(q))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        SearchState(error = e.message ?: "Ошибка сети")
-                    }
-                )
-            }
-        }.hold(SearchState())
+    val search = combine(query.map { it.trim() }.distinctUntilChanged().debounce(500), repo.settings.settings) { q, prefs ->
+        q to when (prefs.searchPriority) {
+            com.example.sociomusic.data.SearchPriority.ALL -> WaveSource.ALL
+            com.example.sociomusic.data.SearchPriority.SOUNDCLOUD -> WaveSource.SOUNDCLOUD
+            com.example.sociomusic.data.SearchPriority.YOUTUBE_MUSIC -> WaveSource.OFFICIAL
+        }
+    }.transformLatest { (q, sourceMode) ->
+        if (q.isEmpty()) emit(SearchState()) else {
+            emit(SearchState(loading = true))
+            emit(try {
+                SearchState(results = repo.search(q, sourceMode))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SearchState(error = e.message ?: "Ошибка сети")
+            })
+        }
+    }.hold(SearchState())
 
     private val lyricsVersion = MutableStateFlow(0)
     val candidates = MutableStateFlow<List<com.example.sociomusic.data.remote.LyricsCandidate>>(emptyList())
@@ -70,7 +73,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         emit(LyricsState())
         if (track != null) emit(
             try {
-                LyricsState(false, repo.lyrics(track))
+                val auto = repo.settings.settings.value.autoLyrics
+                LyricsState(false, if (auto || repo.settings.savedLyrics(track.id) != null) repo.lyrics(track) else null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -83,6 +87,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val favorites = repo.favorites.hold(emptyList())
     val recent = repo.recent.hold(emptyList())
     val playlists = repo.playlists.hold(emptyList())
+    val playlistArtworks = repo.playlistArtworks.hold(emptyList())
+    val historyCount = repo.historyCount.hold(0)
+    val favoriteCount = repo.favoriteCount.hold(0)
+    val playlistCount = repo.playlistCount.hold(0)
     val openedPlaylist = MutableStateFlow<PlaylistEntity?>(null)
     val playlistTracks = openedPlaylist
         .flatMapLatest { it?.let { p -> repo.playlistTracks(p.id) } ?: flowOf(emptyList()) }
@@ -212,6 +220,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearPlaylistImportStatus() { playlistImportStatus.value = "" }
 
     fun newPlaylist(name: String) = viewModelScope.launch { repo.createPlaylist(name) }
+
+    fun clearHistory() = viewModelScope.launch { repo.clearHistory() }
+
+    suspend fun exportBackup() = repo.exportBackup()
+    suspend fun importBackup(json: String) = repo.importBackup(json)
+
+    fun openPlaylist(playlist: PlaylistEntity) { openedPlaylist.value = playlist }
+
+    fun playPlaylist(playlist: PlaylistEntity, shuffle: Boolean = false) = viewModelScope.launch {
+        openedPlaylist.value = playlist
+        val tracks = repo.playlistTracks(playlist.id).first()
+        if (tracks.isNotEmpty()) player.play(if (shuffle) tracks.shuffled() else tracks, 0)
+    }
 
     fun toggleLike() {
         val track = player.state.value.track ?: return

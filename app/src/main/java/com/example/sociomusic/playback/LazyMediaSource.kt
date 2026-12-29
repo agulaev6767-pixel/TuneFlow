@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.source.MediaPeriod
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.Allocator
 import com.example.sociomusic.data.remote.MusicSource
+import com.example.sociomusic.data.AudioQuality
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 
@@ -21,7 +22,8 @@ class LazyMediaSource(
     private val item: MediaItem,
     private val music: MusicSource,
     private val factory: MediaSource.Factory,
-    private val executor: ExecutorService
+    private val executor: ExecutorService,
+    private val quality: () -> AudioQuality
 ) : CompositeMediaSource<Int>() {
     private var child: MediaSource? = null
     private var error: IOException? = null
@@ -35,7 +37,7 @@ class LazyMediaSource(
         val current = ++generation
         val handler = Util.createHandlerForCurrentLooper()
         executor.execute {
-            val result = runCatching { music.resolveBlocking(item.mediaId) }
+            val result = runCatching { music.resolveBlocking(item.mediaId, quality()) }
             handler.post {
                 if (current != generation) return@post // источник уже освобождён
                 result.onSuccess { audio ->
@@ -77,8 +79,9 @@ class LazyMediaSource(
 class LazyMediaSourceFactory(
     private val delegate: MediaSource.Factory,
     private val music: MusicSource,
-    private val executor: ExecutorService
+    private val executor: ExecutorService,
+    private val quality: () -> AudioQuality
 ) : MediaSource.Factory by delegate {
     override fun createMediaSource(mediaItem: MediaItem): MediaSource =
-        LazyMediaSource(mediaItem, music, delegate, executor)
+        LazyMediaSource(mediaItem, music, delegate, executor, quality)
 }
