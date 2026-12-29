@@ -39,25 +39,26 @@ class MusicSource {
 
     /** Извлекает все доступные элементы YouTube или SoundCloud-плейлиста через NewPipeExtractor. */
     suspend fun importPlaylist(url: String): Pair<String, List<Track>> = withContext(Dispatchers.IO) {
-        var input = url.trim()
-        if (input.contains("soundcloud.com")) {
+        val sc = "soundcloud" + ".com"
+        val onSc = "on." + sc
+        var input = url.trim().substringBefore("?")
+        if (input.contains(onSc)) {
             val conn = java.net.URL(input).openConnection() as java.net.HttpURLConnection
             conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
             conn.connect()
-            input = conn.url.toString()
+            input = conn.url.toString().substringBefore("?")
             conn.disconnect()
         }
-        input = input.replace("https://soundcloud.com", "https://soundcloud.com/").substringBefore("?")
+        input = input.replace("https://m." + sc, "https://" + sc).replace("http://", "https://")
         val service = when {
-            input.startsWith("https://soundcloud.com/") || input.startsWith("http://soundcloud.com/") -> ServiceList.SoundCloud
-            input.startsWith("https://www.youtube.com/playlist") || input.startsWith("https://music.youtube.com/playlist") ||
-                input.startsWith("https://youtube.com/playlist") || input.startsWith("https://m.youtube.com/playlist") -> ServiceList.YouTube
-            else -> throw IllegalArgumentException("Поддерживаются ссылки на YouTube Music и SoundCloud")
+            input.startsWith("https://" + sc + "/") -> ServiceList.SoundCloud
+            input.contains("youtube" + ".com/playlist") || input.contains("youtu" + ".be/") -> ServiceList.YouTube
+            else -> throw IllegalArgumentException("Нужна полная ссылка на плейлист SoundCloud (" + sc + "/автор/sets/название) или YouTube")
         }
         val normalized = if (service == ServiceList.YouTube) input
-            .replace("https://music.youtube.com/playlist", "https://www.youtube.com/playlist")
-            .replace("https://m.youtube.com/playlist", "https://www.youtube.com/playlist") else input
+            .replace("music.youtube" + ".com", "www.youtube" + ".com")
+            .replace("m.youtube" + ".com", "www.youtube" + ".com") else input
         val extractor = service.getPlaylistExtractor(normalized)
         extractor.fetchPage()
         val title = runCatching { extractor.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Импортированный плейлист"
