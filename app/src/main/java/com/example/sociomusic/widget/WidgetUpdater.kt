@@ -25,7 +25,8 @@ import kotlinx.coroutines.flow.*
 data class WidgetData(
     val title: String = "SocioMusic", val artist: String = "Включите трек",
     val art: Bitmap? = null, val background: Bitmap? = null,
-    val playing: Boolean = false, val liked: Boolean = false, val text: String = ""
+    val playing: Boolean = false, val liked: Boolean = false, val text: String = "",
+    val previousLine: String = "", val activeLine: String = "", val nextLine: String = ""
 )
 
 object WidgetHub {
@@ -72,11 +73,9 @@ class WidgetUpdater(private val app: App, private val player: Player, parent: Co
         }
         scope.launch {
             current.collectLatest { t ->
-                WidgetHub.update(app) { it.copy(title = t.title, artist = t.artist, art = null, background = null) }
-                val request = ImageRequest.Builder(app).data(t.artworkUrl).size(240).allowHardware(false).build()
-                val art = (SingletonImageLoader.get(app).execute(request) as? SuccessResult)?.image?.toBitmap()
-                // крошечная копия при растягивании выглядит размытой
-                val blur = art?.let { Bitmap.createScaledBitmap(it, 20, 20, true) }
+                WidgetHub.update(app) { it.copy(title = t.title, artist = t.artist, art = null, background = null, previousLine = "", activeLine = "", nextLine = "") }
+                val art = loadArtwork(t)
+                val blur = art?.let { makeSoftBlur(it) }
                 WidgetHub.update(app) { it.copy(art = art, background = blur) }
             }
         }
@@ -92,7 +91,7 @@ class WidgetUpdater(private val app: App, private val player: Player, parent: Co
                     while (isPlaying && on && !lyrics?.synced.isNullOrEmpty() &&
                         GlanceAppWidgetManager(app).getGlanceIds(LyricsWidget::class.java).isNotEmpty()
                     ) {
-                        delay(1200)
+                        delay(500)
                         showText(false)
                     }
                 }
@@ -102,15 +101,65 @@ class WidgetUpdater(private val app: App, private val player: Player, parent: Co
 
     private fun showText(loading: Boolean) {
         val synced = lyrics?.synced.orEmpty()
-        val text = when {
-            loading -> "Ищем текст…"
-            synced.isNotEmpty() -> {
-                val i = synced.indexOfLast { it.timeMs <= player.currentPosition }
-                listOf(synced.getOrNull(i)?.text ?: "♪", synced.getOrNull(i + 1)?.text.orEmpty()).joinToString("\n")
+        if (synced.isNotEmpty()) {
+            val i = synced.indexOfLast { it.timeMs <= player.currentPosition }
+            val previous = synced.getOrNull(i - 1)?.text.orEmpty()
+            val active = synced.getOrNull(i)?.text ?: "♪"
+            val next = synced.getOrNull(i + 1)?.text.orEmpty()
+            WidgetHub.update(app) {
+                it.copy(text = active, previousLine = previous, activeLine = active, nextLine = next)
             }
-            else -> lyrics?.plain?.lines()?.filter { it.isNotBlank() }?.take(5)?.joinToString("\n") ?: "Текст не найден"
+            return
         }
-        WidgetHub.update(app) { it.copy(text = text) }
+        val fallback = when {
+            loading -> "Ищем текст…"
+            else -> lyrics?.plain?.lines()?.filter { it.isNotBlank() }?.take(3)?.joinToString("\\n")
+                ?: "Текст не найден"
+        }
+        WidgetHub.update(app) { it.copy(text = fallback, previousLine = "", activeLine = fallback, nextLine = "") }
+    }
+
+    private suspend fun loadArtwork(track: Track): Bitmap? = withContext(Dispatchers.IO) {
+        val videoId = Regex("""(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})""")
+            .find(track.id)?.groupValues?.getOrNull(1)
+        val candidates = buildList {
+            if (videoId != null) {
+                add("https://i.ytimg.com/vi/$videoId/maxresdefault.jpg")
+                add("https://i.ytimg.com/vi/$videoId/hqdefault.jpg")
+            }
+            track.artworkUrl?.let { add(it) }
+        }.distinct()
+        for (url in candidates) {
+            val request = ImageRequest.Builder(app).data(url).size(1200).allowHardware(false).build()
+            val bitmap = (SingletonImageLoader.get(app).execute(request) as? SuccessResult)
+                ?.image?.toBitmap()
+            if (bitmap != null && bitmap.width >= 300 && bitmap.height >= 160) return@withContext bitmap
+        }
+        null
+    }
+
+    /** Мягкое размытие из полноценной обложки, а не растянутая пиксельная миниатюра. */
+    private fun makeSoftBlur(source: Bitmap): Bitmap {
+        val w = 96
+        val h = (source.height * w.toFloat() / source.width).toInt().coerceIn(48, 96)
+        val small = Bitmap.createScaledBitmap(source, w, h, true)
+        val pixels = IntArray(w * h)
+        small.getPixels(pixels, 0, w, 0, 0, w, h)
+        var pass = pixels
+        repeat(4) {
+            val out = pass.copyOf()
+            for (y in 1 until h - 1) for (x in 1 until w - 1) {
+                var aa = 0; var rr = 0; var gg = 0; var bb = 0
+                for (dy in -1..1) for (dx in -1..1) {
+                    val c = pass[(y + dy) * w + x + dx]
+                    aa += (c ushr 24) and 255; rr += (c ushr 16) and 255
+                    gg += (c ushr 8) and 255; bb += c and 255
+                }
+                out[y * w + x] = android.graphics.Color.argb(aa / 9, rr / 9, gg / 9, bb / 9)
+            }
+            pass = out
+        }
+        return Bitmap.createBitmap(pass, w, h, Bitmap.Config.ARGB_8888)
     }
 
     override fun onEvents(player: Player, events: Player.Events) = refresh()

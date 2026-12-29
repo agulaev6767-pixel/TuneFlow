@@ -5,12 +5,27 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import androidx.palette.graphics.Palette
 import com.example.sociomusic.data.AccentTheme
 
 fun AccentTheme.accent() = Color(
@@ -23,29 +38,74 @@ fun AccentTheme.accent() = Color(
     }
 )
 
-/** Насыщенный цвет обложки, осветлённый для читаемости на тёмном фоне. */
+/** Палитра обложки: несколько выразительных оттенков для живого фона. */
 @Composable
-fun rememberCoverColor(url: String?): Color? {
+fun rememberCoverPalette(url: String?): List<Color> {
     val context = LocalContext.current
-    val color by produceState<Color?>(null, url) {
-        value = null
+    val palette by produceState<List<Color>>(emptyList(), url) {
+        value = emptyList()
         if (url == null) return@produceState
-        val request = ImageRequest.Builder(context).data(url).size(32).allowHardware(false).build()
+        val request = ImageRequest.Builder(context).data(url).size(180).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@produceState
         val bitmap = result.image.toBitmap()
-        val hsv = FloatArray(3)
-        var best: FloatArray? = null
-        var score = 0.15f
-        for (x in 0 until bitmap.width) for (y in 0 until bitmap.height) {
-            android.graphics.Color.colorToHSV(bitmap.getPixel(x, y), hsv)
-            if (hsv[1] * hsv[2] > score) {
-                score = hsv[1] * hsv[2]
-                best = hsv.copyOf()
-            }
-        }
-        value = best?.let { Color.hsv(it[0], it[1].coerceAtMost(0.7f), 1f) }
+        val p = Palette.from(bitmap).maximumColorCount(12).generate()
+        val colors = listOfNotNull(
+            p.vibrantSwatch?.rgb, p.darkVibrantSwatch?.rgb,
+            p.mutedSwatch?.rgb, p.lightVibrantSwatch?.rgb,
+            p.dominantSwatch?.rgb, p.darkMutedSwatch?.rgb
+        ).distinct().map { Color(it) }
+        value = colors
     }
-    return color
+    return palette
+}
+
+@Composable
+fun rememberCoverColor(url: String?): Color? = rememberCoverPalette(url).firstOrNull()
+
+/** Переливающийся фон, построенный на реальных цветах текущей обложки. */
+@Composable
+fun CoverGradientBackground(url: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val palette = rememberCoverPalette(url)
+    val fallback = MaterialTheme.colorScheme.primary
+    val c1 by animateColorAsState(palette.getOrNull(0) ?: fallback, tween(1100), label = "mesh-color-1")
+    val c2 by animateColorAsState(palette.getOrNull(1) ?: Color(0xFF34234F), tween(1450), label = "mesh-color-2")
+    val c3 by animateColorAsState(palette.getOrNull(2) ?: Color(0xFF142D42), tween(1750), label = "mesh-color-3")
+    val transition = rememberInfiniteTransition(label = "cover-mesh")
+    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "mesh-phase")
+    Box(modifier.background(Color(0xFF111016))) {
+        Canvas(Modifier.matchParentSize()) {
+            val radius = size.maxDimension * 0.88f
+            drawCircle(
+                Brush.radialGradient(listOf(c1.copy(alpha = 0.58f), c1.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(size.width * (0.18f + phase * 0.24f), size.height * 0.22f), radius = radius),
+                radius = radius
+            )
+            drawCircle(
+                Brush.radialGradient(listOf(c2.copy(alpha = 0.48f), c2.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(size.width * (0.84f - phase * 0.22f), size.height * 0.52f), radius = radius * 0.82f),
+                radius = radius * 0.82f
+            )
+            drawCircle(
+                Brush.radialGradient(listOf(c3.copy(alpha = 0.42f), c3.copy(alpha = 0.08f), Color.Transparent),
+                    center = Offset(size.width * 0.48f, size.height * (0.94f - phase * 0.30f)), radius = radius * 0.72f),
+                radius = radius * 0.72f
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+fun Modifier.springPress(onClick: () -> Unit): Modifier {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "spring-press"
+    )
+    return this.graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(interactionSource = source, indication = null, onClick = onClick)
 }
 
 @Composable

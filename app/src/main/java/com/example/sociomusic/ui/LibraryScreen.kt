@@ -28,9 +28,14 @@ fun LibraryScreen(vm: MainViewModel) {
     var tab by remember { mutableIntStateOf(0) }
     var name by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf<Track?>(null) }
+    var importing by remember { mutableStateOf(false) }
     val tracks = when (tab) { 0 -> favorites; 1 -> recent; else -> if (opened != null) playlistTracks else emptyList() }
 
     Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Медиатека", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            Button(onClick = { importing = true }, modifier = Modifier.springPress { importing = true }) { Text("Перенести плейлист") }
+        }
         TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
             listOf("Мои треки", "История", "Плейлисты").forEachIndexed { i, title ->
                 Tab(tab == i, { tab = i }, text = { Text(title) })
@@ -61,4 +66,5 @@ fun LibraryScreen(vm: MainViewModel) {
         }
     }
     adding?.let { PlaylistDialog(vm, it) { adding = null } }
+    if (importing) PlaylistImportDialog(vm) { importing = false }
 }

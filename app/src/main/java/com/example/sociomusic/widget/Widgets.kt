@@ -59,31 +59,74 @@ private fun Content(kind: Kind, data: WidgetData) {
         if (kind != Kind.COMPACT) data.background?.let {
             Image(ImageProvider(it), null, GlanceModifier.fillMaxSize(), ContentScale.Crop)
         }
-        Box(GlanceModifier.fillMaxSize().background(Color(0xB3000000))) {}
-        Column(GlanceModifier.fillMaxSize().padding(10.dp).clickable(actionStartActivity<MainActivity>())) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val size = if (kind == Kind.COMPACT) 44.dp else 72.dp
+        // Только лёгкое затемнение поверх размытой обложки — без серой плашки.
+        if (kind != Kind.COMPACT) {
+            Box(GlanceModifier.fillMaxSize().background(Color(0x66090012))) {}
+        }
+        when (kind) {
+            Kind.COMPACT -> Row(
+                GlanceModifier.fillMaxSize().padding(8.dp).clickable(actionStartActivity<MainActivity>()),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Image(
                     data.art?.let { ImageProvider(it) } ?: ImageProvider(R.drawable.ic_launcher),
-                    null, GlanceModifier.size(size).cornerRadius(12.dp), ContentScale.Crop
+                    null, GlanceModifier.size(54.dp).cornerRadius(10.dp), ContentScale.Crop
                 )
-                Column(GlanceModifier.defaultWeight().padding(horizontal = 8.dp)) {
+                Column(GlanceModifier.defaultWeight().padding(horizontal = 9.dp)) {
                     Text(data.title, maxLines = 1, style = TextStyle(GlanceTheme.colors.onSurface, 14.sp, FontWeight.Bold))
-                    Text(data.artist, maxLines = 1, style = TextStyle(GlanceTheme.colors.onSurfaceVariant, 12.sp))
+                    Text(data.artist, maxLines = 1, style = TextStyle(GlanceTheme.colors.onSurfaceVariant, 11.sp))
                 }
-                if (kind == Kind.COMPACT) Buttons(data, false)
+                Buttons(data, false)
             }
-            if (kind != Kind.COMPACT) Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Buttons(data, true)
-            }
-            if (kind == Kind.LYRICS) Box(
-                GlanceModifier.fillMaxWidth().defaultWeight().padding(12.dp)
-                    .background(Color(0x33FFFFFF)).cornerRadius(18.dp)
-                    .clickable(actionStartActivity<MainActivity>(actionParametersOf(openKey to "lyrics"))),
-                contentAlignment = Alignment.CenterStart
+            Kind.CARD -> Row(
+                GlanceModifier.fillMaxSize().padding(10.dp).clickable(actionStartActivity<MainActivity>()),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(data.text.ifEmpty { "Здесь будет текст песни" }, maxLines = 5,
-                    style = TextStyle(GlanceTheme.colors.primary, 17.sp, FontWeight.Bold))
+                Image(
+                    data.art?.let { ImageProvider(it) } ?: ImageProvider(R.drawable.ic_launcher),
+                    null, GlanceModifier.fillMaxHeight().width(92.dp).cornerRadius(16.dp), ContentScale.Crop
+                )
+                Column(
+                    GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(data.title, maxLines = 2, style = TextStyle(Color.White, 16.sp, FontWeight.Bold))
+                    Text(data.artist, maxLines = 1, style = TextStyle(Color(0xFFD8D0E4), 12.sp))
+                    Spacer(GlanceModifier.defaultWeight())
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Buttons(data, false)
+                    }
+                }
+            }
+            Kind.LYRICS -> Column(
+                GlanceModifier.fillMaxSize().padding(16.dp).clickable(
+                    actionStartActivity<MainActivity>(actionParametersOf(openKey to "lyrics"))
+                ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        data.art?.let { ImageProvider(it) } ?: ImageProvider(R.drawable.ic_launcher),
+                        null, GlanceModifier.size(48.dp).cornerRadius(10.dp), ContentScale.Crop
+                    )
+                    Column(GlanceModifier.defaultWeight().padding(start = 10.dp)) {
+                        Text(data.title, maxLines = 1, style = TextStyle(Color.White, 14.sp, FontWeight.Bold))
+                        Text(data.artist, maxLines = 1, style = TextStyle(Color(0xFFD8D0E4), 11.sp))
+                    }
+                }
+                Spacer(GlanceModifier.defaultWeight())
+                Text(data.previousLine, maxLines = 1,
+                    style = TextStyle(Color(0xFFBDB4CC), 14.sp, FontWeight.Medium))
+                Spacer(GlanceModifier.height(7.dp))
+                Text(data.activeLine.ifEmpty { data.text.ifEmpty { "♪" } }, maxLines = 2,
+                    style = TextStyle(Color(0xFFFFFFFF), 21.sp, FontWeight.Bold))
+                Spacer(GlanceModifier.height(7.dp))
+                Text(data.nextLine, maxLines = 1,
+                    style = TextStyle(Color(0xFFD0C7DC), 14.sp, FontWeight.Medium))
+                Spacer(GlanceModifier.defaultWeight())
+                Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Buttons(data, true)
+                }
             }
         }
     }

@@ -12,6 +12,8 @@ data class Track(
 
 data class AudioSource(val url: String, val isHls: Boolean)
 
+enum class WaveSource { ALL, SOUNDCLOUD, OFFICIAL }
+
 data class LyricLine(val timeMs: Long, val text: String)
 
 data class Lyrics(val synced: List<LyricLine>, val plain: String?, val instrumental: Boolean)

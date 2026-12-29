@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.sociomusic.App
 import com.example.sociomusic.data.Lyrics
 import com.example.sociomusic.data.Track
+import com.example.sociomusic.data.WaveSource
 import com.example.sociomusic.data.local.PlaylistEntity
 import com.example.sociomusic.playback.PlayerConnection
 import kotlinx.coroutines.*
@@ -94,6 +95,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun update(value: com.example.sociomusic.data.AppSettings) = repo.settings.update(value)
 
     val mood = MutableStateFlow<String?>(null)
+    val waveSource = MutableStateFlow(WaveSource.ALL)
+    val playlistImportStatus = MutableStateFlow("")
+    val playlistImportBusy = MutableStateFlow(false)
     val waveStatus = MutableStateFlow("")
     private val waveIds = mutableSetOf<String>()
     private var waveActive = false
@@ -122,16 +126,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         waveStatus.value = "Подбираем треки…"
         try {
             val known = (repo.favorites.first() + repo.recent.first()).map { it.artist }.distinct().shuffled()
+            val currentTrack = player.state.value.track
             val queries = buildList {
                 mood.value?.let { add(it) }
+                currentTrack?.artist?.takeIf { it.isNotBlank() }?.let { add("похожие на $it") }
                 addAll(known.take(if (mood.value == null) 3 else 1))
                 if (isEmpty()) add("популярная музыка")
-            }
-            val found = queries.flatMap { repo.search(it).shuffled().take(12) }
+            }.distinct()
+            var found = queries.flatMap { repo.search(it, waveSource.value).shuffled().take(12) }
                 .distinctBy { it.id }
                 .filter { it.id !in waveIds && it.durationSec in 0L..900L }
                 .shuffled()
-            waveStatus.value = if (found.isEmpty()) "Новых треков не нашлось" else ""
+            if (found.isEmpty() && !restart) {
+                // Если текущий набор источника исчерпан, начинаем новый radio-поиск,
+                // сохраняя текущую композицию вне повторной выдачи.
+                val currentId = player.state.value.track?.id
+                waveIds.clear()
+                if (currentId != null) waveIds += currentId
+                val radioQueries = buildList {
+                    mood.value?.let { add("$it radio") }
+                    currentTrack?.artist?.takeIf { it.isNotBlank() }?.let { add("$it radio") }
+                    add("popular music radio 2026")
+                }.distinct()
+                found = radioQueries.flatMap { repo.search(it, waveSource.value).shuffled().take(12) }
+                    .distinctBy { it.id }
+                    .filter { it.id !in waveIds && it.durationSec in 0L..900L }
+                    .shuffled()
+            }
+            waveStatus.value = if (found.isEmpty()) "Источники пока не нашли новые треки" else ""
             if (found.isEmpty()) return
             waveIds += found.map { it.id }
             if (restart) {
@@ -146,6 +168,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             delay(10_000)
         }
     }
+
+
+    fun importPlaylistFromUrl(url: String, name: String = "") = viewModelScope.launch {
+        if (playlistImportBusy.value) return@launch
+        playlistImportBusy.value = true
+        playlistImportStatus.value = "Загружаем плейлист…"
+        try {
+            val (_, count) = repo.importYoutubePlaylist(url, name)
+            playlistImportStatus.value = "Добавлено треков: $count"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            playlistImportStatus.value = "Не удалось импортировать: ${e.message ?: "ошибка сети"}"
+        } finally {
+            playlistImportBusy.value = false
+        }
+    }
+
+    fun importPlaylistFromText(name: String, text: String) = viewModelScope.launch {
+        if (playlistImportBusy.value) return@launch
+        val lines = text.lines().map { it.trim() }.filter { it.isNotBlank() }
+        if (lines.isEmpty()) {
+            playlistImportStatus.value = "Добавьте хотя бы одну строку «Артист - Название»"
+            return@launch
+        }
+        playlistImportBusy.value = true
+        playlistImportStatus.value = "Ищем треки: 0/${lines.size}"
+        try {
+            val count = repo.importTextPlaylist(name, lines) { done, total ->
+                playlistImportStatus.value = "Ищем треки: $done/$total"
+            }
+            playlistImportStatus.value = "Создан плейлист. Найдено треков: $count из ${lines.size}"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            playlistImportStatus.value = "Импорт не завершён: ${e.message ?: "ошибка сети"}"
+        } finally {
+            playlistImportBusy.value = false
+        }
+    }
+
+    fun clearPlaylistImportStatus() { playlistImportStatus.value = "" }
 
     fun newPlaylist(name: String) = viewModelScope.launch { repo.createPlaylist(name) }
 

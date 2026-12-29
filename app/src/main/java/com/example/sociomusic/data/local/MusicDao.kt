@@ -29,6 +29,17 @@ interface MusicDao {
 
     @Insert suspend fun createPlaylist(playlist: PlaylistEntity): Long
 
+    @Transaction
+    suspend fun savePlaylistWithTracks(name: String, tracks: List<TrackEntity>): Long {
+        val playlistId = createPlaylist(PlaylistEntity(name = name))
+        val now = System.currentTimeMillis()
+        tracks.distinctBy { it.id }.forEachIndexed { index, track ->
+            upsertTrack(track)
+            addToPlaylist(PlaylistTrackEntity(playlistId, track.id, now + index))
+        }
+        return playlistId
+    }
+
     @Delete suspend fun deletePlaylist(playlist: PlaylistEntity)
 
     @Query("SELECT t.* FROM tracks t JOIN playlist_tracks p ON p.trackId = t.id WHERE p.playlistId = :playlistId ORDER BY p.addedAt")

@@ -35,7 +35,7 @@ fun LyricsScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Cover(track?.artworkUrl, Modifier.fillMaxSize(), blurred = true)
+        Cover(track?.artworkUrl, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Column(Modifier.fillMaxSize()) {

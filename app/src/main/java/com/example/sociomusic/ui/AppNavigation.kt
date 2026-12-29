@@ -8,6 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.slideIntoContainer
+import androidx.compose.animation.slideOutOfContainer
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.GraphicEq
@@ -62,8 +65,14 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
             }
         }
     }) { padding ->
-        NavHost(nav, startDestination = "wave", modifier = Modifier.padding(padding)) {
-            composable("wave") { WaveScreen(vm) }
+        NavHost(
+            nav, startDestination = "wave", modifier = Modifier.padding(padding),
+            enterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(260)) },
+            exitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(220)) },
+            popEnterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(260)) },
+            popExitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(220)) }
+        ) {
+            composable("wave") { HomeScreen(vm) }
             composable("library") { LibraryScreen(vm) }
             composable("style") { StyleScreen(vm) }
             composable("search") { SearchScreen(vm) }

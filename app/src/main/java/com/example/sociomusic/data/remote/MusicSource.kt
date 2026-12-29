@@ -2,6 +2,7 @@ package com.example.sociomusic.data.remote
 
 import com.example.sociomusic.data.AudioSource
 import com.example.sociomusic.data.Track
+import com.example.sociomusic.data.WaveSource
 import kotlinx.coroutines.*
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
@@ -16,17 +17,57 @@ class MusicSource {
     private val cache = ConcurrentHashMap<String, Pair<AudioSource, Long>>()
 
     /** Ищет параллельно; ошибка одного источника не отменяет другой. */
-    suspend fun search(query: String): List<Track> = coroutineScope {
-        val results = listOf(
-            async(Dispatchers.IO) { attempt { searchIn(ServiceList.YouTube, "music_songs", query, "YouTube Music") } },
-            async(Dispatchers.IO) { attempt { searchIn(ServiceList.SoundCloud, "tracks", query, "SoundCloud") } }
-        ).awaitAll()
+    suspend fun search(query: String, sourceMode: WaveSource = WaveSource.ALL): List<Track> = coroutineScope {
+        val tasks = when (sourceMode) {
+            WaveSource.ALL -> listOf(
+                async(Dispatchers.IO) { attempt { searchIn(ServiceList.YouTube, "music_songs", query, "YouTube Music") } },
+                async(Dispatchers.IO) { attempt { searchIn(ServiceList.SoundCloud, "tracks", query, "SoundCloud") } }
+            )
+            WaveSource.SOUNDCLOUD -> listOf(async(Dispatchers.IO) { attempt { searchIn(ServiceList.SoundCloud, "tracks", query, "SoundCloud") } })
+            WaveSource.OFFICIAL -> listOf(async(Dispatchers.IO) { attempt { searchIn(ServiceList.YouTube, "music_songs", "$query official audio", "YouTube Music") } })
+        }
+        val results = tasks.awaitAll()
         if (results.all { it.isFailure }) throw results.first().exceptionOrNull()!!
         val lists = results.map { it.getOrDefault(emptyList()) }
         // чередуем источники, чтобы оба были видны в начале выдачи
         (0 until (lists.maxOfOrNull { it.size } ?: 0))
             .flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
             .distinctBy { it.id }
+            .let { tracks -> if (sourceMode == WaveSource.OFFICIAL) tracks.filter { it.source == "YouTube Music" } else tracks }
+    }
+
+    /** Извлекает все доступные элементы YouTube-плейлиста через NewPipeExtractor. */
+    suspend fun importYoutubePlaylist(url: String): Pair<String, List<Track>> = withContext(Dispatchers.IO) {
+        val input = url.trim()
+        require(input.startsWith("https://www.youtube.com/playlist") ||
+            input.startsWith("https://music.youtube.com/playlist") ||
+            input.startsWith("https://youtube.com/playlist") ||
+            input.startsWith("https://m.youtube.com/playlist")) { "Вставьте ссылку на YouTube / YouTube Music плейлист" }
+        val normalized = input.replace("https://music.youtube.com/playlist", "https://www.youtube.com/playlist")
+            .replace("https://m.youtube.com/playlist", "https://www.youtube.com/playlist")
+        val extractor = ServiceList.YouTube.getPlaylistExtractor(normalized)
+        extractor.fetchPage()
+        val title = runCatching { extractor.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Импортированный плейлист"
+        val collected = LinkedHashMap<String, Track>()
+        var page = extractor.initialPage
+        var pages = 0
+        while (true) {
+            page.items.filterIsInstance<StreamInfoItem>().forEach { item ->
+                val track = Track(
+                    id = item.url,
+                    title = item.name,
+                    artist = item.uploaderName.orEmpty().removeSuffix(" - Topic"),
+                    durationSec = item.duration.coerceAtLeast(0),
+                    artworkUrl = highResolutionArtwork(item.url, item.thumbnails.maxByOrNull { it.height }?.url),
+                    source = "YouTube Music"
+                )
+                collected.putIfAbsent(track.id, track)
+            }
+            if (!page.hasNextPage() || ++pages >= 40) break
+            val nextPage = page.nextPage ?: break
+            page = extractor.getPage(nextPage)
+        }
+        title to collected.values.toList()
     }
 
     private inline fun <T> attempt(block: () -> T): Result<T> = try {
@@ -46,10 +87,17 @@ class MusicSource {
                 title = item.name,
                 artist = item.uploaderName.orEmpty().removeSuffix(" - Topic"),
                 durationSec = item.duration.coerceAtLeast(0),
-                artworkUrl = item.thumbnails.maxByOrNull { it.height }?.url,
+                artworkUrl = highResolutionArtwork(item.url, item.thumbnails.maxByOrNull { it.height }?.url),
                 source = label
             )
         }
+    }
+
+
+    private fun highResolutionArtwork(pageUrl: String, fallback: String?): String? {
+        val id = Regex("""(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})""")
+            .find(pageUrl)?.groupValues?.getOrNull(1)
+        return if (id != null) "https://i.ytimg.com/vi/$id/maxresdefault.jpg" else fallback
     }
 
     /** Блокирующий вызов: только из фонового потока (его же использует плеер). */

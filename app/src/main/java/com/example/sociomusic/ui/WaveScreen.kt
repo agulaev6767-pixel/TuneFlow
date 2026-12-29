@@ -20,7 +20,7 @@ import com.example.sociomusic.data.*
 
 private val moods = listOf(
     "Ночной город" to "night drive synthwave", "Для фокуса" to "lofi focus beats",
-    "В ритме" to "upbeat dance hits", "Медленнее" to "slowed reverb", "Фонк/Рэп" to "phonk rap"
+    "В ритме" to "upbeat dance hits", "Медленнее" to "slowed reverb"
 )
 
 @Composable
@@ -43,24 +43,33 @@ fun SoundWave(playing: Boolean) {
 fun WaveScreen(vm: MainViewModel) {
     val player by vm.player.state.collectAsStateWithLifecycle()
     val mood by vm.mood.collectAsStateWithLifecycle()
+    val source by vm.waveSource.collectAsStateWithLifecycle()
     val status by vm.waveStatus.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
     val today = remember(favorites, recent) { (favorites + recent).distinctBy { it.id }.shuffled().take(8) }
 
+    CoverGradientBackground(player.track?.artworkUrl, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Моя волна", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                 SoundWave(player.isPlaying)
-                Button(onClick = { vm.startWave() }, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                Button(onClick = { vm.startWave() }, modifier = Modifier.fillMaxWidth().height(64.dp).springPress { vm.startWave() }) {
                     Icon(Icons.Filled.PlayArrow, null)
                     Text("Запустить волну", style = MaterialTheme.typography.titleMedium)
                 }
                 if (status.isNotEmpty()) Text(status)
+                Text("Настроение", style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(moods) { (label, query) ->
-                        FilterChip(mood == query, { vm.mood.value = if (mood == query) null else query }, { Text(label) })
+                        FilterChip(mood == query, { vm.mood.value = query }, { Text(label) }, modifier = Modifier.springPress { vm.mood.value = query })
+                    }
+                }
+                Text("Источники", style = MaterialTheme.typography.titleMedium)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf(WaveSource.ALL to "Все источники", WaveSource.SOUNDCLOUD to "Ремиксы / SoundCloud", WaveSource.OFFICIAL to "Официальные треки")) { (value, label) ->
+                        FilterChip(source == value, { vm.waveSource.value = value }, { Text(label) }, modifier = Modifier.springPress { vm.waveSource.value = value })
                     }
                 }
                 Text("Слушайте сегодня", style = MaterialTheme.typography.titleLarge)
@@ -69,4 +78,8 @@ fun WaveScreen(vm: MainViewModel) {
         }
         itemsIndexed(today) { i, t -> TrackRow(t, { vm.player.play(today, i) }) }
     }
+    }
 }
+
+@Composable
+fun HomeScreen(vm: MainViewModel) = WaveScreen(vm)

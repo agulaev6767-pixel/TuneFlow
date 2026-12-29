@@ -3,6 +3,7 @@ package com.example.sociomusic.data
 import com.example.sociomusic.data.local.*
 import com.example.sociomusic.data.remote.LrcLibApi
 import com.example.sociomusic.data.remote.MusicSource
+import com.example.sociomusic.data.WaveSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -12,7 +13,31 @@ class MusicRepository(
     private val dao: MusicDao,
     val settings: com.example.sociomusic.data.SettingsStore
 ) {
-    suspend fun search(query: String) = source.search(query.trim())
+    suspend fun search(query: String, sourceMode: WaveSource = WaveSource.ALL) = source.search(query.trim(), sourceMode)
+
+    suspend fun importYoutubePlaylist(url: String, requestedName: String? = null): Pair<String, Int> {
+        val (extractedName, tracks) = source.importYoutubePlaylist(url)
+        require(tracks.isNotEmpty()) { "В плейлисте не найдено доступных треков" }
+        dao.savePlaylistWithTracks(requestedName?.takeIf { it.isNotBlank() } ?: extractedName, tracks.map { it.toEntity() })
+        return extractedName to tracks.size
+    }
+
+    suspend fun importTextPlaylist(name: String, lines: List<String>, onProgress: (Int, Int) -> Unit = { _, _ -> }): Int {
+        val playlistName = name.trim().ifBlank { "Импортированный плейлист" }
+        val importedTracks = mutableListOf<Track>()
+        lines.forEachIndexed { index, line ->
+            val query = line.trim()
+            if (query.isNotEmpty()) {
+                val results = source.search(query, WaveSource.ALL)
+                val best = results.firstOrNull()
+                if (best != null) importedTracks += best
+            }
+            onProgress(index + 1, lines.size)
+        }
+        val unique = importedTracks.distinctBy { it.id }
+        if (unique.isNotEmpty()) dao.savePlaylistWithTracks(playlistName, unique.map { it.toEntity() })
+        return unique.size
+    }
     suspend fun lyrics(track: Track): Lyrics? =
         (settings.savedLyrics(track.id) ?: cache[track.id]
             ?: lrcLib.find(track)?.also { cache[track.id] = it })?.let(lrcLib::parse)
