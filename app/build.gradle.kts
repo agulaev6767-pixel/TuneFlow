@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.tuneflow"
+    namespace = "com.example.sociomusic"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.example.tuneflow"
+        applicationId = "com.example.sociomusic"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -33,6 +33,8 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.animation:animation")
+    implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.annotation:annotation-experimental:1.5.1")
@@ -40,6 +42,9 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.6")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-material3:1.1.1")
 
     val media3 = "1.10.1"
     implementation("androidx.media3:media3-exoplayer:$media3")

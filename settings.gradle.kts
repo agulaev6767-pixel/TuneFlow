@@ -13,5 +13,5 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") // NewPipeExtractor
     }
 }
-rootProject.name = "TuneFlow"
+rootProject.name = "SocioMusic"
 include(":app")

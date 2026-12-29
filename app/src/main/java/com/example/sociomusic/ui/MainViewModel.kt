@@ -1,0 +1,173 @@
+@file:OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+
+package com.example.sociomusic.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.sociomusic.App
+import com.example.sociomusic.data.Lyrics
+import com.example.sociomusic.data.Track
+import com.example.sociomusic.data.local.PlaylistEntity
+import com.example.sociomusic.playback.PlayerConnection
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+data class SearchState(val loading: Boolean = false, val results: List<Track> = emptyList(), val error: String? = null)
+
+data class LyricsState(val loading: Boolean = true, val lyrics: Lyrics? = null, val error: String? = null)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = (app as App).repository
+    val player = PlayerConnection(app)
+    val query = MutableStateFlow("")
+    private val current = player.state.map { it.track }.distinctUntilChangedBy { it?.id }
+
+    val search = query.map { it.trim() }.distinctUntilChanged().debounce(500)
+        .transformLatest { q ->
+            if (q.isEmpty()) emit(SearchState()) else {
+                emit(SearchState(loading = true))
+                emit(
+                    try {
+                        SearchState(results = repo.search(q))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        SearchState(error = e.message ?: "Ошибка сети")
+                    }
+                )
+            }
+        }.hold(SearchState())
+
+    private val lyricsVersion = MutableStateFlow(0)
+    val candidates = MutableStateFlow<List<com.example.sociomusic.data.remote.LyricsCandidate>>(emptyList())
+    val manualStatus = MutableStateFlow("")
+    private var manualJob: Job? = null
+
+    fun searchLyrics(query: String) {
+        manualJob?.cancel()
+        candidates.value = emptyList()
+        manualStatus.value = "Ищем…"
+        manualJob = viewModelScope.launch {
+            try {
+                candidates.value = repo.searchLyrics(query)
+                manualStatus.value = if (candidates.value.isEmpty()) "Ничего не найдено" else ""
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                manualStatus.value = "Ошибка: ${e.message}"
+            }
+        }
+    }
+
+    fun chooseLyrics(trackId: String, json: String) {
+        repo.chooseLyrics(trackId, json)
+        lyricsVersion.value++
+    }
+
+    val lyrics = combine(current, lyricsVersion) { track, _ -> track }.transformLatest { track ->
+        emit(LyricsState())
+        if (track != null) emit(
+            try {
+                LyricsState(false, repo.lyrics(track))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LyricsState(false, error = e.message)
+            }
+        )
+    }.hold(LyricsState())
+
+    val liked = current.flatMapLatest { it?.let { t -> repo.isFavorite(t.id) } ?: flowOf(false) }.hold(false)
+    val favorites = repo.favorites.hold(emptyList())
+    val recent = repo.recent.hold(emptyList())
+    val playlists = repo.playlists.hold(emptyList())
+    val openedPlaylist = MutableStateFlow<PlaylistEntity?>(null)
+    val playlistTracks = openedPlaylist
+        .flatMapLatest { it?.let { p -> repo.playlistTracks(p.id) } ?: flowOf(emptyList()) }
+        .hold(emptyList())
+
+    private fun <T> Flow<T>.hold(initial: T) =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initial)
+
+    val settings = repo.settings.settings
+    fun update(value: com.example.sociomusic.data.AppSettings) = repo.settings.update(value)
+
+    val mood = MutableStateFlow<String?>(null)
+    val waveStatus = MutableStateFlow("")
+    private val waveIds = mutableSetOf<String>()
+    private var waveActive = false
+    private var waveJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            player.state.collect { s ->
+                val id = s.track?.id ?: return@collect
+                if (!waveActive) return@collect
+                if (id !in waveIds) waveActive = false // включили что-то другое
+                else if (s.remaining < 3 && waveJob?.isActive != true) waveJob = launch { loadWave(false) }
+            }
+        }
+    }
+
+    fun startWave() {
+        waveJob?.cancel()
+        waveActive = false
+        waveIds.clear()
+        waveJob = viewModelScope.launch { loadWave(true) }
+    }
+
+    /** Запросы строятся из настроения и артистов из избранного и истории. */
+    private suspend fun loadWave(restart: Boolean) {
+        waveStatus.value = "Подбираем треки…"
+        try {
+            val known = (repo.favorites.first() + repo.recent.first()).map { it.artist }.distinct().shuffled()
+            val queries = buildList {
+                mood.value?.let { add(it) }
+                addAll(known.take(if (mood.value == null) 3 else 1))
+                if (isEmpty()) add("популярная музыка")
+            }
+            val found = queries.flatMap { repo.search(it).shuffled().take(12) }
+                .distinctBy { it.id }
+                .filter { it.id !in waveIds && it.durationSec in 0L..900L }
+                .shuffled()
+            waveStatus.value = if (found.isEmpty()) "Новых треков не нашлось" else ""
+            if (found.isEmpty()) return
+            waveIds += found.map { it.id }
+            if (restart) {
+                if (player.state.value.shuffle) player.toggleShuffle()
+                player.play(found, 0)
+                waveActive = true
+            } else player.append(found)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            waveStatus.value = "Волна не загрузилась: ${e.message}"
+            delay(10_000)
+        }
+    }
+
+    fun newPlaylist(name: String) = viewModelScope.launch { repo.createPlaylist(name) }
+
+    fun toggleLike() {
+        val track = player.state.value.track ?: return
+        viewModelScope.launch { repo.setFavorite(track, !liked.value) }
+    }
+
+    fun addToPlaylist(id: Long, track: Track) = viewModelScope.launch { repo.addToPlaylist(id, track) }
+
+    fun createPlaylist(name: String, track: Track) = viewModelScope.launch {
+        repo.addToPlaylist(repo.createPlaylist(name), track)
+    }
+
+    fun removeFromPlaylist(trackId: String) = viewModelScope.launch {
+        openedPlaylist.value?.let { repo.removeFromPlaylist(it.id, trackId) }
+    }
+
+    fun deletePlaylist() = viewModelScope.launch {
+        openedPlaylist.value?.let { repo.deletePlaylist(it) }
+        openedPlaylist.value = null
+    }
+
+    override fun onCleared() = player.release()
+}

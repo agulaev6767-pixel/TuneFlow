@@ -1,0 +1,45 @@
+package com.example.sociomusic.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class PlayerStyle { NORMAL, VINYL, FULL }
+enum class SliderStyle { THIN, IOS, WAVE }
+enum class AccentTheme { AMOLED, CRIMSON, VIOLET, AQUA, SAKURA }
+enum class CoverFilter { NONE, MONO, BLUR }
+
+data class AppSettings(
+    val playerStyle: PlayerStyle = PlayerStyle.NORMAL,
+    val slider: SliderStyle = SliderStyle.THIN,
+    val theme: AccentTheme = AccentTheme.AMOLED,
+    val coverFilter: CoverFilter = CoverFilter.NONE,
+    val accentFromCover: Boolean = true
+)
+
+class SettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val _settings = MutableStateFlow(load())
+    val settings = _settings.asStateFlow()
+
+    private inline fun <reified T : Enum<T>> read(key: String, default: T): T =
+        enumValues<T>().firstOrNull { it.name == prefs.getString(key, null) } ?: default
+
+    private fun load() = AppSettings(
+        read("player", PlayerStyle.NORMAL), read("slider", SliderStyle.THIN),
+        read("theme", AccentTheme.AMOLED), read("filter", CoverFilter.NONE),
+        prefs.getBoolean("coverAccent", true)
+    )
+
+    fun update(value: AppSettings) {
+        prefs.edit()
+            .putString("player", value.playerStyle.name).putString("slider", value.slider.name)
+            .putString("theme", value.theme.name).putString("filter", value.coverFilter.name)
+            .putBoolean("coverAccent", value.accentFromCover).apply()
+        _settings.value = value
+    }
+
+    /** Тексты, выбранные вручную. */
+    fun savedLyrics(trackId: String) = prefs.getString("lyrics:$trackId", null)
+    fun saveLyrics(trackId: String, json: String) = prefs.edit().putString("lyrics:$trackId", json).apply()
+}
