@@ -21,7 +21,8 @@ data class PlayerState(
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val error: String? = null,
-    val remaining: Int = 0
+    val remaining: Int = 0,
+    val queue: List<Track> = emptyList()
 )
 
 /** Мост между UI и сервисом. Создаётся в ViewModel, все вызовы на главном потоке. */
@@ -66,7 +67,8 @@ class PlayerConnection(context: Context) {
             shuffle = c.shuffleModeEnabled,
             repeatMode = c.repeatMode,
             error = c.playerError?.message,
-            remaining = c.mediaItemCount - c.currentMediaItemIndex - 1
+            remaining = c.mediaItemCount - c.currentMediaItemIndex - 1,
+            queue = (c.currentMediaItemIndex + 1 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).toTrack() }
         )
     }
 
@@ -94,6 +96,12 @@ class PlayerConnection(context: Context) {
     }
 
     fun next() = run { it.seekToNext() }
+    fun removeQueueItem(track: Track) = run { c -> val index = (c.currentMediaItemIndex + 1 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == track.id }; if (index != null) c.removeMediaItem(index) }
+    fun setSpeed(speed: Float) = run { com.example.sociomusic.playback.PlaybackAudioEffects.setSpeed(speed) }
+    fun setBass(percent: Int) = run { com.example.sociomusic.playback.PlaybackAudioEffects.setBass(percent) }
+    fun setBand(band: Short, level: Int) = run { com.example.sociomusic.playback.PlaybackAudioEffects.setBand(band, level) }
+    fun sleepTimer(minutes: Int) = run { com.example.sociomusic.playback.PlaybackAudioEffects.startSleepTimer(minutes) }
+    fun cancelSleepTimer() = run { com.example.sociomusic.playback.PlaybackAudioEffects.cancelSleepTimer() }
     fun previous() = run { it.seekToPrevious() }
     fun seekTo(positionMs: Long) = run { it.seekTo(positionMs) }
     fun toggleShuffle() = run { it.shuffleModeEnabled = !it.shuffleModeEnabled }

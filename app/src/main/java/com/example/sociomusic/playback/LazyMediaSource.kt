@@ -23,7 +23,8 @@ class LazyMediaSource(
     private val music: MusicSource,
     private val factory: MediaSource.Factory,
     private val executor: ExecutorService,
-    private val quality: () -> AudioQuality
+    private val quality: () -> AudioQuality,
+    private val offlineUrl: (String) -> String?
 ) : CompositeMediaSource<Int>() {
     private var child: MediaSource? = null
     private var error: IOException? = null
@@ -37,12 +38,13 @@ class LazyMediaSource(
         val current = ++generation
         val handler = Util.createHandlerForCurrentLooper()
         executor.execute {
-            val result = runCatching { music.resolveBlocking(item.mediaId, quality()) }
+            val result = runCatching { offlineUrl(item.mediaId)?.let { com.example.sociomusic.data.AudioSource(it, false) } ?: music.resolveBlocking(item.mediaId, quality()) }
             handler.post {
                 if (current != generation) return@post // источник уже освобождён
                 result.onSuccess { audio ->
                     val resolved = item.buildUpon()
                         .setUri(audio.url)
+                        .setCustomCacheKey(item.mediaId)
                         .setMimeType(if (audio.isHls) MimeTypes.APPLICATION_M3U8 else null)
                         .build()
                     val source = factory.createMediaSource(resolved)
@@ -80,8 +82,9 @@ class LazyMediaSourceFactory(
     private val delegate: MediaSource.Factory,
     private val music: MusicSource,
     private val executor: ExecutorService,
-    private val quality: () -> AudioQuality
+    private val quality: () -> AudioQuality,
+    private val offlineUrl: (String) -> String?
 ) : MediaSource.Factory by delegate {
     override fun createMediaSource(mediaItem: MediaItem): MediaSource =
-        LazyMediaSource(mediaItem, music, delegate, executor, quality)
+        LazyMediaSource(mediaItem, music, delegate, executor, quality, offlineUrl)
 }

@@ -98,6 +98,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val liked = current.flatMapLatest { it?.let { t -> repo.isFavorite(t.id) } ?: flowOf(false) }.hold(false)
     val favorites = repo.favorites.hold(emptyList())
     val recent = repo.recent.hold(emptyList())
+    val downloaded = repo.downloaded.hold(emptyList())
+    val downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val repeatMix = MutableStateFlow<List<Track>>(emptyList())
+    val nightMix = MutableStateFlow<List<Track>>(emptyList())
+    fun downloadTrack(track: Track) = viewModelScope.launch {
+        downloadProgress.update { it + (track.id to 0f) }
+        try { repo.download(track) { p -> downloadProgress.update { it + (track.id to p) } } }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { downloadProgress.update { it - track.id }; android.widget.Toast.makeText(getApplication(), "Не удалось скачать: ${e.message}", android.widget.Toast.LENGTH_LONG).show() }
+    }
+    fun refreshSmartMixes() = viewModelScope.launch { repeatMix.value = repo.repeatMix(); nightMix.value = repo.nightMix() }
+    fun playMix(items: List<Track>) { if (items.isNotEmpty()) player.play(items, 0) }
+    suspend fun translateLine(text: String): String = repo.translateToRussian(text)
     val playlists = repo.playlists.hold(emptyList())
     val playlistArtworks = repo.playlistArtworks.hold(emptyList())
     val historyCount = repo.historyCount.hold(0)

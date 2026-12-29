@@ -9,6 +9,7 @@ import com.example.sociomusic.data.Track
 fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri(id) // постоянный адрес страницы; поток ищется перед воспроизведением
+    .setCustomCacheKey(id)
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(title)

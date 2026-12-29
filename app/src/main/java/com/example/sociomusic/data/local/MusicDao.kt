@@ -5,6 +5,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MusicDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun markDownloaded(item: DownloadedTrackEntity)
+    @Query("DELETE FROM downloaded_tracks WHERE trackId = :id") suspend fun removeDownloaded(id: String)
+    @Query("SELECT streamUrl FROM downloaded_tracks WHERE trackId = :id") suspend fun downloadedStream(id: String): String?
+    @Query("SELECT t.* FROM tracks t JOIN downloaded_tracks d ON d.trackId = t.id ORDER BY d.downloadedAt DESC") fun downloadedTracks(): Flow<List<TrackEntity>>
+    @Query("SELECT trackId FROM downloaded_tracks") suspend fun downloadedIds(): List<String>
+    @Query("SELECT t.* FROM tracks t JOIN (SELECT trackId, COUNT(*) AS total FROM listen_events WHERE timestamp >= :since GROUP BY trackId ORDER BY total DESC LIMIT 20) e ON e.trackId=t.id") suspend fun repeatTracks(since: Long): List<TrackEntity>
+    @Query("SELECT t.* FROM tracks t JOIN (SELECT trackId, COUNT(*) AS n FROM listen_events WHERE hourOfDay >= 22 OR hourOfDay < 4 GROUP BY trackId ORDER BY n DESC LIMIT 20) e ON e.trackId=t.id") suspend fun nightTracks(): List<TrackEntity>
     @Insert suspend fun insertListenEvent(event: ListenEventEntity): Long
     @Update suspend fun updateListenEvent(event: ListenEventEntity)
     @Query("SELECT * FROM listen_events ORDER BY timestamp DESC") suspend fun allListenEvents(): List<ListenEventEntity>

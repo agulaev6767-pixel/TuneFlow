@@ -7,12 +7,33 @@ import com.example.sociomusic.data.WaveSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class MusicRepository(
     private val source: MusicSource,
     private val lrcLib: LrcLibApi,
     private val dao: MusicDao,
-    val settings: com.example.sociomusic.data.SettingsStore
+    val settings: com.example.sociomusic.data.SettingsStore,
+    private val audioCache: androidx.media3.datasource.cache.Cache,
+    private val http: okhttp3.OkHttpClient
 ) {
+    val downloaded = dao.downloadedTracks().asTracks()
+    suspend fun download(track: Track, onProgress: (Float) -> Unit = {}) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        dao.upsertTrack(track.toEntity())
+        val audio = source.resolveBlocking(track.id, settings.settings.value.audioQuality)
+        require(!audio.isHls) { "Этот поток HLS нельзя сохранить целиком; попробуйте другой источник." }
+        val upstream = androidx.media3.datasource.DefaultHttpDataSource.Factory().setUserAgent(com.example.sociomusic.data.remote.USER_AGENT)
+        val dataSource = androidx.media3.datasource.cache.CacheDataSource.Factory().setCache(audioCache).setUpstreamDataSourceFactory(upstream).createDataSource()
+        val spec = androidx.media3.datasource.DataSpec.Builder().setUri(audio.url).setKey(track.id).build()
+        val writer = androidx.media3.datasource.cache.CacheWriter(dataSource, spec, null) { requestLength, bytesCached, _ -> onProgress(if (requestLength > 0) bytesCached.toFloat()/requestLength else 0f) }
+        writer.cache()
+        dao.markDownloaded(DownloadedTrackEntity(track.id, System.currentTimeMillis(), audio.url))
+        onProgress(1f)
+    }
+    fun downloadedStreamBlocking(trackId: String): String? = kotlinx.coroutines.runBlocking { dao.downloadedStream(trackId) }
+    suspend fun removeDownload(trackId: String) { audioCache.removeResource(trackId); dao.removeDownloaded(trackId) }
+    suspend fun repeatMix(): List<Track> = dao.repeatTracks(System.currentTimeMillis() - 14L*24*60*60*1000).map { it.toTrack() }
+    suspend fun nightMix(): List<Track> = dao.nightTracks().map { it.toTrack() }
+
     suspend fun search(query: String, sourceMode: WaveSource = WaveSource.ALL): List<Track> {
         val local = dao.searchLocalTracks(query.trim()).map { it.toTrack() }
         val online = source.search(query.trim(), sourceMode)
@@ -41,6 +62,17 @@ class MusicRepository(
         val unique = importedTracks.distinctBy { it.id }
         if (unique.isNotEmpty()) dao.savePlaylistWithTracks(playlistName, unique.map { it.toEntity() })
         return unique.size
+    }
+    suspend fun translateToRussian(text: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val url = okhttp3.HttpUrl.Builder().scheme("https").host("translate.googleapis.com").addPathSegments("translate_a/single")
+            .addQueryParameter("client", "gtx").addQueryParameter("sl", "auto").addQueryParameter("tl", "ru").addQueryParameter("dt", "t").addQueryParameter("q", text).build()
+        val request = okhttp3.Request.Builder().url(url).get().build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("Перевод недоступен (${response.code})")
+            val root = org.json.JSONArray(response.body?.string().orEmpty())
+            val chunks = root.optJSONArray(0) ?: org.json.JSONArray()
+            buildString { for (i in 0 until chunks.length()) append(chunks.optJSONArray(i)?.optString(0).orEmpty()) }
+        }
     }
     suspend fun lyrics(track: Track): Lyrics? =
         (settings.savedLyrics(track.id) ?: cache[track.id]

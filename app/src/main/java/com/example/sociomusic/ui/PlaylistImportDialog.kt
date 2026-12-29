@@ -20,7 +20,7 @@ fun PlaylistImportDialog(vm: MainViewModel, close: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val busy by vm.playlistImportBusy.collectAsStateWithLifecycle()
     val status by vm.playlistImportStatus.collectAsStateWithLifecycle()
-    AlertDialog(
+    BAlertDialog(
         onDismissRequest = { if (!busy) { vm.clearPlaylistImportStatus(); close() } },
         title = { Text("Перенести плейлист") },
         text = {
@@ -52,11 +52,11 @@ fun PlaylistImportDialog(vm: MainViewModel, close: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && (if (mode == 0) url.isNotBlank() else text.isNotBlank()), onClick = {
+            BTextButton(enabled = !busy && (if (mode == 0) url.isNotBlank() else text.isNotBlank()), onClick = {
                 if (mode == 0) vm.importPlaylistFromUrl(url.trim(), name.trim())
                 else vm.importPlaylistFromText(name.trim(), text)
             }) { Text(if (busy) "Импорт…" else "Импортировать") }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = { vm.clearPlaylistImportStatus(); close() }) { Text("Закрыть") } }
+        dismissButton = { BTextButton(enabled = !busy, onClick = { vm.clearPlaylistImportStatus(); close() }) { Text("Закрыть") } }
     )
 }

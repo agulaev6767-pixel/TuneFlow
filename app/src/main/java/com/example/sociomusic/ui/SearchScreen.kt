@@ -30,7 +30,7 @@ fun SearchScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
         item {
             OutlinedTextField(query, { vm.query.value = it }, Modifier.fillMaxWidth().padding(16.dp), placeholder = { Text("Трек или артист") }, leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("Все", "Треки", "Артисты", "Плейлисты")) { name -> FilterChip(filter == name, { filter = name }, { Text(name) }) }
+                items(listOf("Все", "Треки", "Артисты", "Плейлисты")) { name -> BFilterChip(filter == name, { filter = name }, { Text(name) }) }
             }
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.error?.let { Text("Поиск не удался: $it", Modifier.padding(16.dp)) }
@@ -40,26 +40,26 @@ fun SearchScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Недавние запросы", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { vm.clearSearches() }) { Text("Очистить") }
+                        BTextButton(onClick = { vm.clearSearches() }) { Text("Очистить") }
                     }
                 }
                 items(history, key = { it }) { term ->
-                    Row(Modifier.animateItem().fillMaxWidth().clickable { vm.query.value = term }.padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.animateItem().fillMaxWidth().bounce().clickable { vm.query.value = term }.padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(term, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
-                        IconButton(onClick = { vm.removeSearch(term) }) { Icon(Icons.Filled.Close, "Удалить запрос", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        BIconButton(onClick = { vm.removeSearch(term) }) { Icon(Icons.Filled.Close, "Удалить запрос", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
         }
         if (filter == "Все" || filter == "Артисты") {
-            items(if (filter == "Все") artists.take(3) else artists) { artist -> TextButton(onClick = { vm.query.value = artist; filter = "Треки" }) { Text("Артист: $artist") } }
+            items(if (filter == "Все") artists.take(3) else artists) { artist -> BTextButton(onClick = { vm.query.value = artist; filter = "Треки" }) { Text("Артист: $artist") } }
         }
         if (filter == "Все" || filter == "Плейлисты") {
-            items(playlists.filter { it.name.contains(query, ignoreCase = true) }, key = { it.id }) { p -> TextButton(onClick = { vm.openPlaylist(p); onOpenPlaylist(p.id) }) { Text("Мой плейлист: ${p.name}") } }
+            items(playlists.filter { it.name.contains(query, ignoreCase = true) }, key = { it.id }) { p -> BTextButton(onClick = { vm.openPlaylist(p); onOpenPlaylist(p.id) }) { Text("Мой плейлист: ${p.name}") } }
         }
         if (filter == "Все" || filter == "Треки") {
-            itemsIndexed(state.results, key = { _, t -> t.id }) { i, t -> TrackRow(t, { vm.player.play(state.results, i) }) { IconButton(onClick = { adding = t }) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "В плейлист") } } }
+            itemsIndexed(state.results, key = { _, t -> t.id }) { i, t -> TrackRow(t, { vm.player.play(state.results, i) }) { DownloadTrackButton(vm, t); BIconButton(onClick = { adding = t }) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "В плейлист") } } }
         }
     }
     adding?.let { PlaylistDialog(vm, it) { adding = null } }

@@ -146,12 +146,12 @@ fun WrappedScreen(vm: MainViewModel, onClose: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("SOCIO RECAP", color = Color.White.copy(alpha = .78f), fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Закрыть", tint = Color.White) }
+                BIconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Закрыть", tint = Color.White) }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WrappedPeriod.entries.forEach { p ->
                     val selected = p == period
-                    TextButton(onClick = { period = p }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColors(containerColor = if (selected) Color.White else Color.White.copy(alpha = .12f), contentColor = if (selected) Color(0xFF101014) else Color.White)) {
+                    BTextButton(onClick = { period = p }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColors(containerColor = if (selected) Color.White else Color.White.copy(alpha = .12f), contentColor = if (selected) Color(0xFF101014) else Color.White)) {
                         Text(p.label, fontWeight = FontWeight.Bold)
                     }
                 }

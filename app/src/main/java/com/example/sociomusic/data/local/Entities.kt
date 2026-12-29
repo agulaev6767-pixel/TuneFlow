@@ -53,3 +53,6 @@ data class ListenEventEntity(
     val timestamp: Long,
     val hourOfDay: Int
 )
+
+@Entity(tableName = "downloaded_tracks")
+data class DownloadedTrackEntity(@PrimaryKey val trackId: String, val downloadedAt: Long, val streamUrl: String)

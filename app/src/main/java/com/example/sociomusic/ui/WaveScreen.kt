@@ -28,6 +28,7 @@ private val moods = listOf(
 @Composable
 fun SoundWave(playing: Boolean, onStart: () -> Unit) {
     val color = MaterialTheme.colorScheme.primary
+    val spectrum = rememberSpectrum(playing)
     val transition = rememberInfiniteTransition(label = "living-wave")
     val phase by transition.animateFloat(0f, (Math.PI * 2).toFloat(), infiniteRepeatable(
         animation = tween(if (playing) 1700 else 9000, easing = LinearEasing), repeatMode = RepeatMode.Restart
@@ -37,7 +38,14 @@ fun SoundWave(playing: Boolean, onStart: () -> Unit) {
     ), label = "wave-pulse")
     Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val amplitude = size.height * if (playing) .22f else .10f
+            val s = spectrum.value
+            val amplitude = size.height * if (playing) .14f + s.bass() * .16f else .10f
+            for (i in 0 until BARS) {
+                val a = i * 2 * Math.PI.toFloat() / BARS
+                val dir = Offset(kotlin.math.cos(a), kotlin.math.sin(a))
+                val r = 60.dp.toPx()
+                drawLine(color, center + dir * r, center + dir * (r + 3.dp.toPx() + s[if (i < BARS / 2) i else BARS - 1 - i] * 44.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
+            }
             val centerY = size.height * .50f
             repeat(5) { layer ->
                 val path = androidx.compose.ui.graphics.Path()
@@ -57,7 +65,7 @@ fun SoundWave(playing: Boolean, onStart: () -> Unit) {
             }
         }
         Box(Modifier.size(112.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.background(color.copy(alpha = if (playing) .12f else .055f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-            FilledIconButton(onClick = onStart, modifier = Modifier.size(82.dp).springPress(onStart), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
+            BFilledIconButton(onClick = onStart, modifier = Modifier.size(82.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
                 Icon(if (playing) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow, "Запустить волну", modifier = Modifier.size(38.dp))
             }
         }
@@ -85,20 +93,20 @@ fun WaveScreen(vm: MainViewModel) {
                 Text("Настроение", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(moods) { (label, query) ->
-                        FilterChip(mood == query, { vm.mood.value = query }, { Text(label) }, modifier = Modifier.springPress { vm.mood.value = query })
+                        BFilterChip(mood == query, { vm.mood.value = query }, { Text(label) })
                     }
                 }
                 Text("Источники", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf(WaveSource.ALL to "Все источники", WaveSource.SOUNDCLOUD to "Ремиксы / SoundCloud", WaveSource.OFFICIAL to "Официальные треки")) { (value, label) ->
-                        FilterChip(source == value, { vm.waveSource.value = value }, { Text(label) }, modifier = Modifier.springPress { vm.waveSource.value = value })
+                        BFilterChip(source == value, { vm.waveSource.value = value }, { Text(label) })
                     }
                 }
                 Text("Слушайте сегодня", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 if (today.isEmpty()) Text("Послушайте или лайкните пару треков, и они появятся здесь", color = Color(0xFFA1A1AA))
             }
         }
-        itemsIndexed(today) { i, t -> TrackRow(t, { vm.player.play(today, i) }) }
+        itemsIndexed(today) { i, t -> TrackRow(t, { vm.player.play(today, i) }) { DownloadTrackButton(vm, t) } }
     }
     }
 }

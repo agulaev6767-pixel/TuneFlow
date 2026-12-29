@@ -24,6 +24,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,13 +54,19 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
     val accent by androidx.compose.animation.animateColorAsState(cover ?: settings.theme.accent(), tween(700), label = "accent")
     val mainRoute = route in listOf("wave", "search", "library")
 
+    val order = listOf("wave", "search", "library")
+    fun dir(from: String?, to: String?) = if (from in order && to in order) order.indexOf(to).compareTo(order.indexOf(from)) else 0
+    val bouncy = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = .72f, stiffness = Spring.StiffnessMediumLow)
+    fun tabIn(d: Int) = slideInHorizontally(bouncy) { it * d } + fadeIn(tween(220)) + scaleIn(initialScale = .95f)
+    fun tabOut(d: Int) = slideOutHorizontally(bouncy) { -it * d } + fadeOut(tween(200))
+    val blur by androidx.compose.animation.core.animateDpAsState(if (Popups.open > 0) 14.dp else 0.dp, label = "blur")
     SocioTheme(accent, settings.theme == AccentTheme.AMOLED) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().background(Brush.verticalGradient(0f to accent.copy(alpha = .16f), .55f to Color.Transparent)).background(Color(0xFF08080A).copy(alpha = .78f))) {
+        Box(Modifier.fillMaxSize().blur(blur).background(MaterialTheme.colorScheme.background).statusBarsPadding().background(Brush.verticalGradient(0f to accent.copy(alpha = .16f), .55f to Color.Transparent)).background(Color(0xFF08080A).copy(alpha = .78f))) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
                     if (mainRoute) Row(Modifier.fillMaxWidth().height(48.dp).padding(end = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { nav.navigate("profile") { launchSingleTop = true } }) {
+                        BIconButton(onClick = { nav.navigate("profile") { launchSingleTop = true } }) {
                             Icon(Icons.Filled.Person, "Профиль и настройки", tint = Color.White)
                         }
                     }
@@ -66,12 +74,18 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
                 bottomBar = {
                     if (route !in listOf("player", "lyrics", "wrapped")) Column {
                         MiniPlayer(vm) { nav.navigate("player") { launchSingleTop = true } }
-                        if (mainRoute) NavigationBar(containerColor = Color(0xFF0D0D10)) {
+                        if (mainRoute) BoxWithConstraints {
+                            val item = maxWidth / tabs.size
+                            val x by androidx.compose.animation.core.animateDpAsState(item * order.indexOf(route).coerceAtLeast(0) + item / 2 - 16.dp, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "indicator")
+                        NavigationBar(containerColor = Color(0xFF0D0D10)) {
                             tabs.forEach { (id, label, icon) ->
-                                NavigationBarItem(selected = route == id, onClick = {
+                                val hop by androidx.compose.animation.core.animateFloatAsState(if (route == id) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "hop")
+                                NavigationBarItem(modifier = Modifier.bounce(), selected = route == id, onClick = {
                                     nav.navigate(id) { popUpTo("wave") { saveState = true }; launchSingleTop = true; restoreState = true }
-                                }, icon = { Icon(icon, null) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.Black, selectedTextColor = Color.White, indicatorColor = Color.White.copy(alpha = .14f), unselectedIconColor = Color(0xFF888891), unselectedTextColor = Color(0xFF888891)))
+                                }, icon = { Icon(icon, null, Modifier.graphicsLayer { scaleX = 1f + hop * .2f; scaleY = scaleX; translationY = -hop * 3.dp.toPx() }) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White, selectedTextColor = Color.White, indicatorColor = Color.Transparent, unselectedIconColor = Color(0xFF888891), unselectedTextColor = Color(0xFF888891)))
                             }
+                        }
+                            Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().offset(x = x, y = (-5).dp).size(32.dp, 3.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
                         }
                     }
                 }
@@ -81,28 +95,32 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
                     startDestination = "wave",
                     modifier = Modifier.padding(padding),
                     enterTransition = {
-                        when (targetState.destination.route) {
+                        val d = dir(initialState.destination.route, targetState.destination.route)
+                        if (d != 0) tabIn(d) else when (targetState.destination.route) {
                             "player", "lyrics", "wrapped" -> slideInVertically(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(240))
                             "profile", "playlist/{id}" -> slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)) { it } + fadeIn(tween(220))
                             else -> fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.8f))
                         }
                     },
                     exitTransition = {
-                        when (targetState.destination.route) {
+                        val d = dir(initialState.destination.route, targetState.destination.route)
+                        if (d != 0) tabOut(d) else when (targetState.destination.route) {
                             "player", "lyrics", "wrapped" -> scaleOut(targetScale = 0.94f, animationSpec = tween(240)) + fadeOut(tween(200))
                             "profile", "playlist/{id}" -> slideOutHorizontally(tween(220)) { -it / 4 } + fadeOut(tween(200))
                             else -> fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160))
                         }
                     },
                     popEnterTransition = {
-                        when (initialState.destination.route) {
+                        val d = dir(initialState.destination.route, targetState.destination.route)
+                        if (d != 0) tabIn(d) else when (initialState.destination.route) {
                             "player", "lyrics", "wrapped" -> scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.82f)) + fadeIn(tween(240))
                             "profile", "playlist/{id}" -> slideInHorizontally(tween(220)) { -it / 4 } + fadeIn(tween(220))
                             else -> fadeIn(tween(220)) + scaleIn(initialScale = 0.95f, animationSpec = tween(220))
                         }
                     },
                     popExitTransition = {
-                        when (initialState.destination.route) {
+                        val d = dir(initialState.destination.route, targetState.destination.route)
+                        if (d != 0) tabOut(d) else when (initialState.destination.route) {
                             "player", "lyrics", "wrapped" -> slideOutVertically(tween(260)) { it } + fadeOut(tween(200))
                             "profile", "playlist/{id}" -> slideOutHorizontally(tween(240)) { it } + fadeOut(tween(200))
                             else -> fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160))

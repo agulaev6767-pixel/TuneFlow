@@ -6,6 +6,10 @@ import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.common.PlaybackParameters
+import android.media.audiofx.Equalizer
+import android.media.audiofx.BassBoost
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -33,7 +37,8 @@ class PlaybackService : MediaSessionService() {
         val data = DefaultDataSource.Factory(
             this, OkHttpDataSource.Factory(app.http).setUserAgent(USER_AGENT)
         )
-        val sources = LazyMediaSourceFactory(DefaultMediaSourceFactory(data), app.musicSource, executor) { app.repository.settings.settings.value.audioQuality }
+        val cacheFactory = CacheDataSource.Factory().setCache(app.audioCache).setUpstreamDataSourceFactory(data).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val sources = LazyMediaSourceFactory(DefaultMediaSourceFactory(cacheFactory), app.musicSource, executor, { app.repository.settings.settings.value.audioQuality }, { app.repository.downloadedStreamBlocking(it) })
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(sources)
             .setAudioAttributes(
@@ -47,6 +52,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
+        PlaybackAudioEffects.attach(player)
         var listenedTrackId: String? = null
         var listenedTrack: com.example.sociomusic.data.Track? = null
         var lastPositionMs = 0L
@@ -76,6 +82,7 @@ class PlaybackService : MediaSessionService() {
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
+                    PlaybackAudioEffects.refresh()
                     failures = 0
                     retriedId = null
                 }
@@ -163,6 +170,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onDestroy() {
+        PlaybackAudioEffects.detach()
         widgets?.release()
         session?.run {
             player.release()
@@ -173,4 +181,39 @@ class PlaybackService : MediaSessionService() {
         executor.shutdown()
         super.onDestroy()
     }
+}
+
+/** Audio effects are owned by the playback service, so they survive screen changes. */
+object PlaybackAudioEffects {
+    @Volatile private var player: ExoPlayer? = null
+    private var equalizer: Equalizer? = null
+    private var bass: BassBoost? = null
+    private var sleepJob: kotlinx.coroutines.Job? = null
+    private val timerScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    val sleepRemainingMs = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+    fun attach(value: ExoPlayer) { player = value; recreate() }
+    fun detach() { sleepJob?.cancel(); sleepJob = null; sleepRemainingMs.value = null; equalizer?.release(); bass?.release(); equalizer = null; bass = null; player = null }
+    fun refresh() = recreate()
+    fun sessionId(): Int = player?.audioSessionId?.takeIf { it != 0 } ?: error("no session")
+    private fun recreate() {
+        val p = player ?: return
+        runCatching { equalizer?.release(); equalizer = Equalizer(0, p.audioSessionId).apply { enabled = true } }
+        runCatching { bass?.release(); bass = BassBoost(0, p.audioSessionId).apply { enabled = true } }
+    }
+    fun setBass(percent: Int) { runCatching { bass?.setStrength((percent.coerceIn(0,100) * 10).toShort()) } }
+    fun setBand(band: Short, level: Int) { runCatching { val e = equalizer ?: return; val count = e.numberOfBands.toInt(); if (count <= 0) return; val target = (band.toInt().coerceIn(0,4) * (count - 1) / 4).toShort(); val range = e.bandLevelRange; e.setBandLevel(target, (range[0] + (range[1]-range[0]) * level.coerceIn(-100,100) / 100).toShort()) } }
+    fun setSpeed(speed: Float) { player?.playbackParameters = PlaybackParameters(speed.coerceIn(.8f,1.25f), speed.coerceIn(.8f,1.25f)) }
+    fun setVolume(volume: Float) { player?.volume = volume.coerceIn(0f,1f) }
+    fun startSleepTimer(minutes: Int) {
+        sleepJob?.cancel(); val p = player ?: return
+        sleepJob = timerScope.launch {
+            val waitMs = if (minutes == -1) (p.duration - p.currentPosition).coerceAtLeast(0L) else minutes.coerceAtLeast(1) * 60_000L
+            val endAt = android.os.SystemClock.elapsedRealtime() + waitMs
+            while (android.os.SystemClock.elapsedRealtime() < endAt - 15_000L) { sleepRemainingMs.value = endAt - android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(1_000) }
+            val initial = p.volume
+            repeat(15) { step -> sleepRemainingMs.value = (endAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L); p.volume = initial * (1f - (step + 1) / 15f); kotlinx.coroutines.delay(1_000) }
+            p.pause(); p.volume = initial; sleepRemainingMs.value = null
+        }
+    }
+    fun cancelSleepTimer() { sleepJob?.cancel(); sleepJob = null; player?.volume = 1f; sleepRemainingMs.value = null }
 }

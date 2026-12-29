@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sociomusic.data.*
+import com.example.sociomusic.playback.PlaybackAudioEffects
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -33,7 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit) {
     val state by vm.player.state.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -44,10 +45,15 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
     val track = state.track ?: return
     val coverFilter = settings.coverFilter
     val back: @Composable () -> Unit = {
-        IconButton(onClick = onBack) { Icon(Icons.Filled.KeyboardArrowDown, "Свернуть") }
+        BIconButton(onClick = onBack) { Icon(Icons.Filled.KeyboardArrowDown, "Свернуть") }
     }
 
     val coverScale by animateFloatAsState(if (state.isPlaying) 1f else 0.90f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "cover-pause-scale")
+    val spectrum = rememberSpectrum(state.isPlaying)
+    val halo = MaterialTheme.colorScheme.primary
+    var gestures by remember { mutableStateOf(false) }
+    if (gestures) GestureMode(vm, track) { gestures = false }
+    val pulse = Modifier.graphicsLayer { val k = coverScale * (1f + spectrum.value.bass() * .04f); scaleX = k; scaleY = k }
     if (settings.playerStyle == PlayerStyle.FULL) {
         CoverGradientBackground(track.artworkUrl, Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
@@ -60,8 +66,10 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
             back()
             Column(Modifier.align(Alignment.BottomCenter).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (settings.cyberCassette) CyberCassette(state.isPlaying)
+                Box(Modifier.fillMaxWidth().height(24.dp).beatHalo(spectrum, halo, false))
                 Controls(vm, track, onLyrics) { dialog = true }
             }
+            BIconButton({ gestures = true }, Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Swipe, "Режим жестов") }
         }
         }
     } else {
@@ -70,12 +78,12 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.align(Alignment.Start)) { back() }
-            if (settings.playerStyle == PlayerStyle.VINYL) Box(Modifier.fillMaxWidth().graphicsLayer { scaleX = coverScale; scaleY = coverScale }) { Vinyl(track.artworkUrl, state.isPlaying, coverFilter) }
-            else Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { back(); BIconButton({ gestures = true }) { Icon(Icons.Filled.Swipe, "Режим жестов") } }
+            if (settings.playerStyle == PlayerStyle.VINYL) Box(Modifier.fillMaxWidth().padding(16.dp).then(pulse).beatHalo(spectrum, halo, true)) { Vinyl(track.artworkUrl, state.isPlaying, coverFilter) }
+            else Box(Modifier.fillMaxWidth().padding(12.dp).aspectRatio(1f).then(pulse).beatHalo(spectrum, halo, false)) {
                 Cover(track.artworkUrl, Modifier.fillMaxSize()
                     .shadow(32.dp, RoundedCornerShape(28.dp), spotColor = MaterialTheme.colorScheme.primary)
-                    .clip(RoundedCornerShape(28.dp)).graphicsLayer { scaleX = coverScale; scaleY = coverScale }
+                    .clip(RoundedCornerShape(28.dp))
                     .combinedClickable(onClick = {}, onLongClick = { vm.likeCurrent(); haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); celebration = true }), filter = coverFilter)
                 if (celebration) HeartBurst(Modifier.fillMaxSize())
             }
@@ -114,6 +122,15 @@ private fun Controls(vm: MainViewModel, track: Track, onLyrics: () -> Unit, onAd
     val settings by vm.settings.collectAsStateWithLifecycle()
     val liked by vm.liked.collectAsStateWithLifecycle()
     var drag by remember { mutableStateOf<Float?>(null) }
+    var effectsOpen by remember { mutableStateOf(false) }
+    var queueOpen by remember { mutableStateOf(false) }
+    var sleepOpen by remember { mutableStateOf(false) }
+    var bass by remember { mutableFloatStateOf(0f) }
+    var bandLevels by remember { mutableStateOf(List(5) { 0f }) }
+    var speed by remember { mutableFloatStateOf(1f) }
+    var preset by remember { mutableStateOf("Обычный") }
+    val queue = state.queue
+    val sleepRemaining by PlaybackAudioEffects.sleepRemainingMs.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
     val titleAlignment = if (settings.centeredTitle) TextAlign.Center else TextAlign.Start
     val likeScale = remember { Animatable(1f) }
@@ -136,16 +153,16 @@ private fun Controls(vm: MainViewModel, track: Track, onLyrics: () -> Unit, onAd
         Text(time(state.durationMs))
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        IconButton(onClick = { vm.player.toggleShuffle() }, modifier = Modifier.springPress { vm.player.toggleShuffle() }) {
+        BIconButton(onClick = { vm.player.toggleShuffle() }) {
             Icon(Icons.Filled.Shuffle, "Перемешать", tint = if (state.shuffle) accent else plain)
         }
-        IconButton(onClick = { vm.player.previous() }, modifier = Modifier.springPress { vm.player.previous() }) { Icon(Icons.Filled.SkipPrevious, "Предыдущий", Modifier.size(36.dp)) }
-        FilledIconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.size(72.dp).springPress { vm.player.togglePlay() }) {
+        BIconButton(onClick = { vm.player.previous() }) { Icon(Icons.Filled.SkipPrevious, "Предыдущий", Modifier.size(36.dp)) }
+        BFilledIconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.size(72.dp)) {
             if (state.isBuffering) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary)
             else Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Играть или пауза", Modifier.size(40.dp))
         }
-        IconButton(onClick = { vm.player.next() }, modifier = Modifier.springPress { vm.player.next() }) { Icon(Icons.Filled.SkipNext, "Следующий", Modifier.size(36.dp)) }
-        IconButton(onClick = { vm.player.cycleRepeat() }, modifier = Modifier.springPress { vm.player.cycleRepeat() }) {
+        BIconButton(onClick = { vm.player.next() }) { Icon(Icons.Filled.SkipNext, "Следующий", Modifier.size(36.dp)) }
+        BIconButton(onClick = { vm.player.cycleRepeat() }) {
             Icon(
                 if (state.repeatMode == 1) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
                 "Повтор", tint = if (state.repeatMode != 0) accent else plain
@@ -153,11 +170,35 @@ private fun Controls(vm: MainViewModel, track: Track, onLyrics: () -> Unit, onAd
         }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
-        IconButton(onClick = { vm.toggleLike() }, modifier = Modifier.springPress { vm.toggleLike() }) {
+        BTextButton(onClick = { effectsOpen = true }) { Icon(Icons.Filled.Equalizer, null); Text("Звук и эффекты") }
+        BTextButton(onClick = { queueOpen = true }) { Icon(Icons.Filled.QueueMusic, null); Text("Очередь") }
+        BTextButton(onClick = { sleepOpen = true }) { Icon(Icons.Filled.Bedtime, null); Text(sleepRemaining?.let { "${(it/60000).toString().padStart(2,'0')}:${((it/1000)%60).toString().padStart(2,'0')}" } ?: "Таймер") }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+        BIconButton(onClick = { vm.toggleLike() }) {
             Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Нравится", modifier = Modifier.graphicsLayer { scaleX = likeScale.value; scaleY = likeScale.value }, tint = if (liked) accent else plain)
         }
-        IconButton(onClick = onAdd, modifier = Modifier.springPress(onAdd)) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "В плейлист") }
-        TextButton(onClick = onLyrics, modifier = Modifier.springPress(onLyrics)) { Text("Текст песни") }
+        BIconButton(onClick = onAdd) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "В плейлист") }
+        BTextButton(onClick = onLyrics) { Text("Текст песни") }
+    }
+    if (effectsOpen) BSheet(onDismissRequest = { effectsOpen = false }) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Звук и эффекты", style = MaterialTheme.typography.titleLarge)
+            Text("Bass Boost · ${bass.toInt()}%")
+            Slider(value = bass, onValueChange = { bass = it; vm.player.setBass(it.toInt()) }, valueRange = 0f..100f)
+            Text("Эквалайзер", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Обычный", "Bass", "Фонек/Рэп", "Рок", "Вокал").forEach { label -> BFilterChip(selected = preset == label, onClick = { preset = label; val levels = when(label) { "Bass" -> listOf(80,60,20,0,20); "Фонек/Рэп" -> listOf(90,60,20,40,60); "Рок" -> listOf(60,20,-20,40,70); "Вокал" -> listOf(-30,0,50,70,50); else -> listOf(0,0,0,0,0) }; bandLevels = levels.map { it.toFloat() }; levels.forEachIndexed { i,v -> vm.player.setBand(i.toShort(), v) } }, label = { Text(label) }) } }
+            listOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz").forEachIndexed { i, label -> Row(verticalAlignment = Alignment.CenterVertically) { Text(label, modifier = Modifier.width(58.dp), style = MaterialTheme.typography.labelSmall); Slider(value = bandLevels[i], onValueChange = { next -> bandLevels = bandLevels.toMutableList().also { it[i] = next }; vm.player.setBand(i.toShort(), next.toInt()) }, valueRange = -100f..100f) } }
+            Text("Скорость и питч · ${"%.2f".format(speed)}x")
+            Slider(value = speed, onValueChange = { speed = it; vm.player.setSpeed(it) }, valueRange = .8f..1.25f)
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+    if (queueOpen) BSheet(onDismissRequest = { queueOpen = false }) {
+        Column(Modifier.fillMaxWidth().padding(18.dp)) { Text("Очередь", style = MaterialTheme.typography.titleLarge); if (queue.isEmpty()) Text("Следующих треков пока нет") else LazyColumn(Modifier.heightIn(max = 440.dp)) { items(queue, key = { it.id }) { item -> ListItem(headlineContent = { Text(item.title) }, supportingContent = { Text(item.artist) }, trailingContent = { BIconButton(onClick = { vm.player.removeQueueItem(item) }) { Icon(Icons.Filled.Close, "Удалить из очереди") } }) } } }
+    }
+    if (sleepOpen) BSheet(onDismissRequest = { sleepOpen = false }) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("Таймер сна", style = MaterialTheme.typography.titleLarge); listOf(15,30,45).forEach { mins -> BTextButton(onClick = { vm.player.sleepTimer(mins); sleepOpen = false }) { Text("Через $mins минут") } }; BTextButton(onClick = { vm.player.sleepTimer(-1); sleepOpen = false }) { Text("До конца трека") }; BTextButton(onClick = { vm.player.cancelSleepTimer(); sleepOpen = false }) { Text("Отменить таймер") } }
     }
 }
 
@@ -165,23 +206,23 @@ private fun Controls(vm: MainViewModel, track: Track, onLyrics: () -> Unit, onAd
 fun PlaylistDialog(vm: MainViewModel, track: Track, close: () -> Unit) {
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf("") }
-    AlertDialog(
+    BAlertDialog(
         onDismissRequest = close,
         title = { Text("Добавить в плейлист") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 playlists.forEach { p ->
-                    TextButton(onClick = { vm.addToPlaylist(p.id, track); close() }) { Text(p.name) }
+                    BTextButton(onClick = { vm.addToPlaylist(p.id, track); close() }) { Text(p.name) }
                 }
                 OutlinedTextField(name, { name = it }, label = { Text("Новый плейлист") }, singleLine = true)
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { vm.createPlaylist(name.trim(), track); close() }) {
+            BTextButton(enabled = name.isNotBlank(), onClick = { vm.createPlaylist(name.trim(), track); close() }) {
                 Text("Создать")
             }
         },
-        dismissButton = { TextButton(onClick = close) { Text("Отмена") } }
+        dismissButton = { BTextButton(onClick = close) { Text("Отмена") } }
     )
 }
 

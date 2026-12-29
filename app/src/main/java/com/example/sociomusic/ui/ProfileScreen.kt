@@ -56,15 +56,19 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
         }
     }
     val update: (AppSettings) -> Unit = vm::update
+    val btPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) update(settings.copy(btAutoWave = true))
+        else Toast.makeText(context, "Нужно разрешение «Устройства поблизости»", Toast.LENGTH_LONG).show()
+    }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF08080A))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Назад", tint = Color.White) }
-            Text("Профиль и настройки", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f).clickable { logoTaps++; if (logoTaps >= 7) { logoTaps = 0; vm.update(settings.copy(cyberCassette = !settings.cyberCassette)); secretUnlocked = true } })
+            BIconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Назад", tint = Color.White) }
+            Text("Профиль и настройки", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f).bounce().clickable { logoTaps++; if (logoTaps >= 7) { logoTaps = 0; vm.update(settings.copy(cyberCassette = !settings.cyberCassette)); secretUnlocked = true } })
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Card(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onOpenWrapped),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).bounce().clickable(onClick = onOpenWrapped),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = .18f))
             ) {
@@ -85,10 +89,10 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
                     Spacer(Modifier.height(8.dp))
                     if (editing) {
                         OutlinedTextField(username, { username = it.take(32) }, singleLine = true, label = { Text("Имя") })
-                        TextButton(onClick = { profilePrefs.edit().putString("username", username.trim().ifBlank { "Меломан" }).apply(); editing = false }) { Text("Сохранить") }
+                        BTextButton(onClick = { profilePrefs.edit().putString("username", username.trim().ifBlank { "Меломан" }).apply(); editing = false }) { Text("Сохранить") }
                     } else Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(username, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, "Изменить имя", tint = Color.LightGray) }
+                        BIconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, "Изменить имя", tint = Color.LightGray) }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         StatValue(history.toString(), "Прослушано")
@@ -98,6 +102,10 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
                 }
             }
             SettingsGroup("Плеер") {
+                SwitchSetting("Автозапуск волны при подключении Bluetooth-наушников", settings.btAutoWave) { on ->
+                    if (on && android.os.Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) btPermission.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+                    else update(settings.copy(btAutoWave = on))
+                }
                 EnumSetting("Стиль плеера", settings.playerStyle, listOf(PlayerStyle.NORMAL to "Обычный", PlayerStyle.VINYL to "Пластинка", PlayerStyle.FULL to "Большой")) { update(settings.copy(playerStyle = it)) }
                 EnumSetting("Тип слайдера", settings.slider, listOf(SliderStyle.THIN to "Тонкий", SliderStyle.IOS to "iOS", SliderStyle.WAVE to "Волновой")) { update(settings.copy(slider = it)) }
                 EnumSetting("Выравнивание заголовка", settings.centeredTitle, listOf(true to "По центру", false to "Слева")) { update(settings.copy(centeredTitle = it)) }
@@ -125,8 +133,8 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
             Spacer(Modifier.height(22.dp))
         }
     }
-    if (secretUnlocked) AlertDialog(onDismissRequest = { secretUnlocked = false }, title = { Text("Секретный режим") }, text = { Text(if (settings.cyberCassette) "Cyber Cassette включена" else "Cyber Cassette выключена") }, confirmButton = { TextButton(onClick = { secretUnlocked = false }) { Text("ОК") } })
-    if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить историю?") }, text = { Text("История прослушивания будет удалена. Избранное и плейлисты останутся." ) }, confirmButton = { TextButton(onClick = { vm.clearHistory(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
+    if (secretUnlocked) BAlertDialog(onDismissRequest = { secretUnlocked = false }, title = { Text("Секретный режим") }, text = { Text(if (settings.cyberCassette) "Cyber Cassette включена" else "Cyber Cassette выключена") }, confirmButton = { BTextButton(onClick = { secretUnlocked = false }) { Text("ОК") } })
+    if (showClear) BAlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить историю?") }, text = { Text("История прослушивания будет удалена. Избранное и плейлисты останутся." ) }, confirmButton = { BTextButton(onClick = { vm.clearHistory(); showClear = false }) { Text("Очистить") } }, dismissButton = { BTextButton(onClick = { showClear = false }) { Text("Отмена") } })
 }
 
 @Composable private fun StatValue(value: String, label: String) {
@@ -141,7 +149,7 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
 }
 
 @Composable private fun SwitchSetting(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(title, color = Color.White, modifier = Modifier.weight(1f)); Switch(checked, onChange) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(title, color = Color.White, modifier = Modifier.weight(1f)); Switch(checked, onChange, Modifier.bounce()) }
 }
 
 @Composable private fun <T> EnumSetting(title: String, selected: T, options: List<Pair<T, String>>, onSelect: (T) -> Unit) {
@@ -149,11 +157,11 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
     Column {
         Text(title, color = Color(0xFFB9B9C1), style = MaterialTheme.typography.labelLarge)
         Box {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF202026)).clickable { expanded = true }.padding(horizontal = 12.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF202026)).bounce().clickable { expanded = true }.padding(horizontal = 12.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(options.firstOrNull { it.first == selected }?.second ?: "—", color = Color.White, modifier = Modifier.weight(1f))
                 Icon(Icons.Filled.ExpandMore, null, tint = Color.White)
             }
-            DropdownMenu(expanded, { expanded = false }) { options.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onSelect(value); expanded = false }) } }
+            DropdownMenu(expanded, { expanded = false }, Modifier.popIn()) { options.forEach { (value, label) -> DropdownMenuItem(modifier = Modifier.bounce(), text = { Text(label) }, onClick = { onSelect(value); expanded = false }) } }
         }
     }
 }
@@ -166,5 +174,5 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
 }
 
 @Composable private fun SettingAction(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = Color.White); Spacer(Modifier.width(12.dp)); Text(title, color = Color.White, modifier = Modifier.weight(1f)); Icon(Icons.Filled.ChevronRight, null, tint = Color.Gray) }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).bounce().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = Color.White); Spacer(Modifier.width(12.dp)); Text(title, color = Color.White, modifier = Modifier.weight(1f)); Icon(Icons.Filled.ChevronRight, null, tint = Color.Gray) }
 }

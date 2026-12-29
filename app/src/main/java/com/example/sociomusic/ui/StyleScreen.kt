@@ -98,7 +98,7 @@ private fun Options(title: String, names: List<String>, selected: Int, onSelect:
         Text(title, style = MaterialTheme.typography.titleMedium)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(names) { i, name ->
-                FilterChip(i == selected, { onSelect(i) }, { Text(name) }, modifier = Modifier.springPress { onSelect(i) })
+                BFilterChip(i == selected, { onSelect(i) }, { Text(name) })
             }
         }
     }

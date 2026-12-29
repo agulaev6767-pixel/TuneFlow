@@ -24,7 +24,8 @@ data class AppSettings(
     val searchPriority: SearchPriority = SearchPriority.ALL,
     val audioQuality: AudioQuality = AudioQuality.AUTO,
     val autoLyrics: Boolean = true,
-    val cyberCassette: Boolean = false
+    val cyberCassette: Boolean = false,
+    val btAutoWave: Boolean = false
 )
 
 class SettingsStore(context: Context) {
@@ -46,7 +47,8 @@ class SettingsStore(context: Context) {
         read("searchPriority", SearchPriority.ALL),
         read("audioQuality", AudioQuality.AUTO),
         prefs.getBoolean("autoLyrics", true),
-        prefs.getBoolean("cyberCassette", false)
+        prefs.getBoolean("cyberCassette", false),
+        prefs.getBoolean("btAutoWave", false)
     )
 
     fun update(value: AppSettings) {
@@ -61,6 +63,7 @@ class SettingsStore(context: Context) {
             .putString("searchPriority", value.searchPriority.name)
             .putString("audioQuality", value.audioQuality.name)
             .putBoolean("autoLyrics", value.autoLyrics)
+            .putBoolean("btAutoWave", value.btAutoWave)
             .putBoolean("cyberCassette", value.cyberCassette).apply()
         _settings.value = value
     }
