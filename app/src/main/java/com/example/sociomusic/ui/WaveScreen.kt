@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,7 +33,7 @@ fun SoundWave(playing: Boolean, onStart: () -> Unit) {
         animation = tween(if (playing) 1700 else 9000, easing = LinearEasing), repeatMode = RepeatMode.Restart
     ), label = "wave-phase")
     val pulse by transition.animateFloat(.94f, if (playing) 1.16f else 1.02f, infiniteRepeatable(
-        animation = tween(if (playing) 850 else 4200, easing = FastOutSlowInEasing, repeatMode = RepeatMode.Reverse)
+        animation = tween(if (playing) 850 else 4200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse
     ), label = "wave-pulse")
     Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
