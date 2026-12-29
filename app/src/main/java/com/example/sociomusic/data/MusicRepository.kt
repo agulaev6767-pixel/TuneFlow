@@ -27,7 +27,7 @@ class MusicRepository(
             downloader.save(audio, target, onProgress)
         }
         if (primary.isFailure) {
-            val cleanQuery = "${track.artist} - ${track.title}".replace(Regex("[☆\[\]()]"), " ").trim()
+            val cleanQuery = "${track.artist} - ${track.title}".replace(Regex("[☆\\[\\]()]"), " ").trim()
             val alt = source.search(cleanQuery, WaveSource.OFFICIAL).firstOrNull()
                 ?: throw (primary.exceptionOrNull() ?: java.io.IOException("Не удалось скачать трек"))
             val altAudio = source.resolveDownload(alt, settings.settings.value.audioQuality)
