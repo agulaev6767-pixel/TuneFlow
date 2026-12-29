@@ -30,7 +30,8 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
     val history by vm.historyCount.collectAsStateWithLifecycle()
     val favorites by vm.favoriteCount.collectAsStateWithLifecycle()
     val playlists by vm.playlistCount.collectAsStateWithLifecycle()
-    val profilePrefs = remember { LocalContext.current.getSharedPreferences("profile", android.content.Context.MODE_PRIVATE) }
+    val ctx = LocalContext.current
+    val profilePrefs = remember { ctx.getSharedPreferences("profile", android.content.Context.MODE_PRIVATE) }
     var username by remember { mutableStateOf(profilePrefs.getString("username", "Меломан") ?: "Меломан") }
     var editing by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
