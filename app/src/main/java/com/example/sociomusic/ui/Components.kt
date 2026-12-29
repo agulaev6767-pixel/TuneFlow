@@ -88,33 +88,36 @@ fun MiniPlayer(vm: MainViewModel, onOpen: () -> Unit) {
             likeScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
         } else likeScale.snapTo(1f)
     }
-    CoverGradientBackground(track.artworkUrl, Modifier.padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp))) {
-    Box {
-        Cover(track.artworkUrl, Modifier.fillMaxWidth().height(72.dp).blur((settings.glassBlur * 22f).dp))
-    Column(
-        Modifier.fillMaxWidth()
+    Box(
+        Modifier
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(Color.Black.copy(alpha = settings.glassOpacity))
+            .background(Color(0xFF141418))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
             .clickable(onClick = onOpen)
     ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(track.artworkUrl, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
-            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(state.error ?: track.artist, color = Color(0xFFA1A1AA), maxLines = 1, style = MaterialTheme.typography.bodySmall)
+        Cover(track.artworkUrl, Modifier.matchParentSize().blur((settings.glassBlur * 24f).dp))
+        Box(Modifier.matchParentSize().background(Color(0xFF0A0A0D).copy(alpha = 0.72f)))
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(track.artworkUrl, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(state.error ?: track.artist, color = Color(0xFFB4B4BE), maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = { vm.toggleLike() }, modifier = Modifier.springPress { vm.toggleLike() }) {
+                    Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Нравится", modifier = Modifier.graphicsLayer { scaleX = likeScale.value; scaleY = likeScale.value }, tint = if (liked) accent else Color.White)
+                }
+                IconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.springPress { vm.player.togglePlay() }) {
+                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Играть или пауза", tint = Color.White)
+                }
+                IconButton(onClick = { vm.player.next() }, modifier = Modifier.springPress { vm.player.next() }) {
+                    Icon(Icons.Filled.SkipNext, "Следующий", tint = Color.White)
+                }
             }
-            IconButton(onClick = { vm.toggleLike() }, modifier = Modifier.springPress { vm.toggleLike() }) {
-                Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Нравится", modifier = Modifier.graphicsLayer { scaleX = likeScale.value; scaleY = likeScale.value }, tint = accent)
-            }
-            IconButton(onClick = { vm.player.togglePlay() }, modifier = Modifier.springPress { vm.player.togglePlay() }) {
-                Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Играть или пауза")
-            }
-            IconButton(onClick = { vm.player.next() }, modifier = Modifier.springPress { vm.player.next() }) { Icon(Icons.Filled.SkipNext, "Следующий") }
+            val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(accent))
         }
-        val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
-        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(accent))
-    }
-    }
     }
 }

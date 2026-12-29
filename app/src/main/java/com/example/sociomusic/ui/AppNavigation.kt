@@ -6,7 +6,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -74,10 +80,34 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
                     navController = nav,
                     startDestination = "wave",
                     modifier = Modifier.padding(padding),
-                    enterTransition = { fadeIn(tween(220)) + scaleIn(initialScale = .96f, animationSpec = tween(220)) },
-                    exitTransition = { fadeOut(tween(160)) + scaleOut(targetScale = .985f, animationSpec = tween(160)) },
-                    popEnterTransition = { fadeIn(tween(220)) + scaleIn(initialScale = .96f, animationSpec = tween(220)) },
-                    popExitTransition = { fadeOut(tween(160)) + scaleOut(targetScale = .985f, animationSpec = tween(160)) }
+                    enterTransition = {
+                        when (targetState.destination.route) {
+                            "player", "lyrics", "wrapped" -> slideInVertically(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(240))
+                            "profile", "playlist/{id}" -> slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)) { it } + fadeIn(tween(220))
+                            else -> fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.8f))
+                        }
+                    },
+                    exitTransition = {
+                        when (targetState.destination.route) {
+                            "player", "lyrics", "wrapped" -> scaleOut(targetScale = 0.94f, animationSpec = tween(240)) + fadeOut(tween(200))
+                            "profile", "playlist/{id}" -> slideOutHorizontally(tween(220)) { -it / 4 } + fadeOut(tween(200))
+                            else -> fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160))
+                        }
+                    },
+                    popEnterTransition = {
+                        when (initialState.destination.route) {
+                            "player", "lyrics", "wrapped" -> scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.82f)) + fadeIn(tween(240))
+                            "profile", "playlist/{id}" -> slideInHorizontally(tween(220)) { -it / 4 } + fadeIn(tween(220))
+                            else -> fadeIn(tween(220)) + scaleIn(initialScale = 0.95f, animationSpec = tween(220))
+                        }
+                    },
+                    popExitTransition = {
+                        when (initialState.destination.route) {
+                            "player", "lyrics", "wrapped" -> slideOutVertically(tween(260)) { it } + fadeOut(tween(200))
+                            "profile", "playlist/{id}" -> slideOutHorizontally(tween(240)) { it } + fadeOut(tween(200))
+                            else -> fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160))
+                        }
+                    }
                 ) {
                     composable("wave") { HomeScreen(vm) }
                     composable("library") { LibraryScreen(vm) { id -> nav.navigate("playlist/$id") } }

@@ -65,10 +65,10 @@ fun LyricsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     LazyColumn(state = list, contentPadding = PaddingValues(24.dp)) {
                         itemsIndexed(lines) { i, line ->
                             val color by animateColorAsState(
-                                if (i == active) Color.White else Color.White.copy(alpha = 0.35f),
+                                if (i == active) Color.White else Color.White.copy(alpha = 0.48f),
                                 label = "line"
                             )
-                            val scale by animateFloatAsState(if (i == active) 1f else 0.9f, label = "scale")
+                            val scale by animateFloatAsState(if (i == active) 1.03f else 0.96f, label = "scale")
                             Text(
                                 line.text.ifEmpty { "♪" },
                                 Modifier.fillMaxWidth()
@@ -79,8 +79,8 @@ fun LyricsScreen(vm: MainViewModel, onBack: () -> Unit) {
                                         scaleY = scale
                                         transformOrigin = TransformOrigin(0f, 0.5f)
                                     },
-                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (i == active) 26.sp else 20.sp),
-                                fontWeight = if (i == active) FontWeight.Bold else FontWeight.Medium,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (i == active) 28.sp else 23.sp),
+                                fontWeight = if (i == active) FontWeight.Bold else FontWeight.SemiBold,
                                 color = color
                             )
                         }
