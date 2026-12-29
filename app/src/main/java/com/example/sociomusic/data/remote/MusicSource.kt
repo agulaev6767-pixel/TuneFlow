@@ -39,7 +39,16 @@ class MusicSource {
 
     /** Извлекает все доступные элементы YouTube или SoundCloud-плейлиста через NewPipeExtractor. */
     suspend fun importPlaylist(url: String): Pair<String, List<Track>> = withContext(Dispatchers.IO) {
-        val input = url.trim()
+        var input = url.trim()
+        if (input.contains("soundcloud.com")) {
+            val conn = java.net.URL(input).openConnection() as java.net.HttpURLConnection
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+            conn.connect()
+            input = conn.url.toString()
+            conn.disconnect()
+        }
+        input = input.replace("https://soundcloud.com", "https://soundcloud.com/").substringBefore("?")
         val service = when {
             input.startsWith("https://soundcloud.com/") || input.startsWith("http://soundcloud.com/") -> ServiceList.SoundCloud
             input.startsWith("https://www.youtube.com/playlist") || input.startsWith("https://music.youtube.com/playlist") ||
