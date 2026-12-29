@@ -59,6 +59,10 @@ class MusicRepository(
 
     suspend fun clearHistory() = dao.clearHistory()
 
+    suspend fun recordListenEvent(event: ListenEventEntity): Long = dao.insertListenEvent(event)
+    suspend fun updateListenEvent(event: ListenEventEntity) = dao.updateListenEvent(event)
+    suspend fun listenEventsBetween(from: Long, until: Long) = dao.listenEventsBetween(from, until)
+
     suspend fun exportBackup(): String {
         val root = org.json.JSONObject()
         root.put("version", 1)

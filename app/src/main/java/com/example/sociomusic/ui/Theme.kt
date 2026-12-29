@@ -91,6 +91,7 @@ fun CoverGradientBackground(url: String?, modifier: Modifier = Modifier, content
                 radius = radius * 0.72f
             )
         }
+        Box(Modifier.matchParentSize().background(Color(0xFF08080A).copy(alpha = 0.78f)))
         content()
     }
 }
@@ -114,11 +115,11 @@ fun SocioTheme(accent: Color, amoled: Boolean, content: @Composable () -> Unit) 
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = accent,
-            onPrimary = if (accent.luminance() > 0.3f) Color.Black else Color.White,
-            secondaryContainer = accent.copy(alpha = 0.22f), onSecondaryContainer = accent,
-            background = bg, surface = bg,
+            onPrimary = Color.White,
+            secondaryContainer = accent.copy(alpha = 0.22f), onSecondaryContainer = Color.White,
+            background = bg, surface = bg, onSurface = Color.White, onBackground = Color.White,
             surfaceContainer = Color(0xCC141418), surfaceVariant = Color(0xD9141418),
-            onSurfaceVariant = Color(0xFFB9B6C6)
+            onSurfaceVariant = Color(0xFFA1A1AA)
         ),
         content = content
     )

@@ -18,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,7 +46,7 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
     val mainRoute = route in listOf("wave", "search", "library")
 
     SocioTheme(accent, settings.theme == AccentTheme.AMOLED) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).background(Brush.verticalGradient(0f to accent.copy(alpha = .16f), .55f to Color.Transparent))) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).background(Brush.verticalGradient(0f to accent.copy(alpha = .16f), .55f to Color.Transparent)).background(Color(0xFF08080A).copy(alpha = .78f))) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
@@ -58,9 +57,9 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
                     }
                 },
                 bottomBar = {
-                    if (mainRoute) Column {
+                    if (route !in listOf("player", "lyrics", "wrapped")) Column {
                         MiniPlayer(vm) { nav.navigate("player") { launchSingleTop = true } }
-                        NavigationBar(containerColor = Color(0xFF0D0D10)) {
+                        if (mainRoute) NavigationBar(containerColor = Color(0xFF0D0D10)) {
                             tabs.forEach { (id, label, icon) ->
                                 NavigationBarItem(selected = route == id, onClick = {
                                     nav.navigate(id) { popUpTo("wave") { saveState = true }; launchSingleTop = true; restoreState = true }
@@ -82,7 +81,8 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
                     composable("wave") { HomeScreen(vm) }
                     composable("library") { LibraryScreen(vm) { id -> nav.navigate("playlist/$id") } }
                     composable("search") { SearchScreen(vm) { id -> nav.navigate("playlist/$id") } }
-                    composable("profile") { ProfileScreen(vm) { nav.popBackStack() } }
+                    composable("profile") { ProfileScreen(vm, { nav.popBackStack() }) { nav.navigate("wrapped") { launchSingleTop = true } } }
+                    composable("wrapped") { WrappedScreen(vm) { nav.popBackStack() } }
                     composable("playlist/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                         val id = entry.arguments?.getLong("id") ?: -1L
                         val playlist = playlists.firstOrNull { it.id == id }

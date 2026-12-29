@@ -30,7 +30,7 @@ fun PlaylistDetailScreen(vm: MainViewModel, playlist: PlaylistEntity, onBack: ()
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Назад", tint = Color.White) }
             Text("Плейлист", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = 28.dp)) {
+        LazyColumn(contentPadding = PaddingValues(bottom = 140.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth(.78f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF33243F), Color(0xFF1D3440))))) {

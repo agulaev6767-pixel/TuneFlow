@@ -16,6 +16,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.*
 import java.util.concurrent.Executors
+import com.example.sociomusic.data.local.ListenEventEntity
 
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -46,9 +47,30 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
+        var listenedTrackId: String? = null
+        var listenedTrack: com.example.sociomusic.data.Track? = null
+        var lastPositionMs = 0L
+        var listenedMs = 0L
+        var listenEventId: Long? = null
+        var lastPersistedMs = 0L
+        var sessionTimestamp = System.currentTimeMillis()
+        var sessionHour = java.time.Instant.ofEpochMilli(sessionTimestamp).atZone(java.time.ZoneId.systemDefault()).hour
+        fun eventSnapshot(id: Long) = listenedTrack?.let { track ->
+            ListenEventEntity(id, track.id, track.title, track.artist, track.artworkUrl, track.source, listenedMs, sessionTimestamp, sessionHour)
+        }
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val previous = listenEventId?.let(::eventSnapshot)
+                if (previous != null) scope.launch { app.repository.updateListenEvent(previous) }
                 val track = mediaItem?.toTrack() ?: return
+                listenedTrack = track
+                listenedTrackId = track.id
+                lastPositionMs = player.currentPosition.coerceAtLeast(0L)
+                listenedMs = 0L
+                listenEventId = null
+                lastPersistedMs = 0L
+                sessionTimestamp = System.currentTimeMillis()
+                sessionHour = java.time.Instant.ofEpochMilli(sessionTimestamp).atZone(java.time.ZoneId.systemDefault()).hour
                 scope.launch { app.repository.addToHistory(track) }
             }
 
@@ -92,6 +114,50 @@ class PlaybackService : MediaSessionService() {
         }
         session = builder.build()
         widgets = com.example.sociomusic.widget.WidgetUpdater(app, player, scope)
+        scope.launch {
+            while (isActive) {
+                delay(1_000)
+                if (!player.isPlaying) {
+                    lastPositionMs = player.currentPosition.coerceAtLeast(0L)
+                    continue
+                }
+                val item = player.currentMediaItem ?: continue
+                val track = item.toTrack() ?: continue
+                if (listenedTrackId != track.id) {
+                    val previous = listenEventId?.let(::eventSnapshot)
+                    if (previous != null) app.repository.updateListenEvent(previous)
+                    listenedTrack = track
+                    listenedTrackId = track.id
+                    lastPositionMs = player.currentPosition.coerceAtLeast(0L)
+                    listenedMs = 0L
+                    listenEventId = null
+                    lastPersistedMs = 0L
+                    sessionTimestamp = System.currentTimeMillis()
+                    sessionHour = java.time.Instant.ofEpochMilli(sessionTimestamp).atZone(java.time.ZoneId.systemDefault()).hour
+                    continue
+                }
+                val position = player.currentPosition.coerceAtLeast(0L)
+                val delta = (position - lastPositionMs).coerceIn(0L, 1_500L)
+                lastPositionMs = position
+                listenedMs += delta
+                if (listenedMs >= 15_000L && (listenEventId == null || listenedMs - lastPersistedMs >= 5_000L)) {
+                    val current = ListenEventEntity(
+                        id = listenEventId ?: 0L,
+                        trackId = track.id,
+                        title = track.title,
+                        artist = track.artist,
+                        artUrl = track.artworkUrl,
+                        source = track.source,
+                        durationPlayedMs = listenedMs,
+                        timestamp = sessionTimestamp,
+                        hourOfDay = sessionHour
+                    )
+                    if (listenEventId == null) listenEventId = app.repository.recordListenEvent(current)
+                    else app.repository.updateListenEvent(current)
+                    lastPersistedMs = listenedMs
+                }
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session

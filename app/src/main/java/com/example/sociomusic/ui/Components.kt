@@ -65,7 +65,7 @@ fun TrackRow(track: Track, onClick: () -> Unit, trailing: @Composable () -> Unit
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.springPress(onClick),
         leadingContent = { Cover(track.artworkUrl, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp))) },
-        headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             val length = if (track.durationSec > 0) ", " + time(track.durationSec * 1000) else ""
             Text("${track.artist}$length, ${track.source}", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -93,15 +93,16 @@ fun MiniPlayer(vm: MainViewModel, onOpen: () -> Unit) {
         Cover(track.artworkUrl, Modifier.fillMaxWidth().height(72.dp).blur((settings.glassBlur * 22f).dp))
     Column(
         Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
             .background(Color.Black.copy(alpha = settings.glassOpacity))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
             .clickable(onClick = onOpen)
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(track.artworkUrl, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(state.error ?: track.artist, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.error ?: track.artist, color = Color(0xFFA1A1AA), maxLines = 1, style = MaterialTheme.typography.bodySmall)
             }
             IconButton(onClick = { vm.toggleLike() }, modifier = Modifier.springPress { vm.toggleLike() }) {
                 Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Нравится", modifier = Modifier.graphicsLayer { scaleX = likeScale.value; scaleY = likeScale.value }, tint = accent)

@@ -19,17 +19,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Brush
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sociomusic.data.*
 
 @Composable
-fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit) {
+fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val history by vm.historyCount.collectAsStateWithLifecycle()
     val favorites by vm.favoriteCount.collectAsStateWithLifecycle()
     val playlists by vm.playlistCount.collectAsStateWithLifecycle()
-    val ctx = LocalContext.current
-    val profilePrefs = remember { ctx.getSharedPreferences("profile", android.content.Context.MODE_PRIVATE) }
+    val profilePrefs = remember { LocalContext.current.getSharedPreferences("profile", android.content.Context.MODE_PRIVATE) }
     var username by remember { mutableStateOf(profilePrefs.getString("username", "Меломан") ?: "Меломан") }
     var editing by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
@@ -59,6 +60,20 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit) {
             Text("Профиль и настройки", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onOpenWrapped),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = .18f))
+            ) {
+                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF6D2D91), Color(0xFFCB4777), Color(0xFFED9A4A)))).padding(20.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("ТВОЯ МУЗЫКАЛЬНАЯ ИСТОРИЯ", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text("Твои музыкальные итоги", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                        Text("День, месяц и год — в 8 ярких историях", color = Color.White.copy(alpha = .86f), style = MaterialTheme.typography.bodyMedium)
+                        Text("СМОТРЕТЬ ИТОГИ  →", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141418)), shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = .08f))) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(76.dp).clip(CircleShape).background(Color(0xFF292930)), contentAlignment = Alignment.Center) {

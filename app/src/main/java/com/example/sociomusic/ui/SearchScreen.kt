@@ -27,7 +27,7 @@ fun SearchScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
     var adding by remember { mutableStateOf<Track?>(null) }
     val artists = state.results.map { it.artist }.distinct()
 
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 140.dp)) {
         item {
             OutlinedTextField(
                 query, { vm.query.value = it }, Modifier.fillMaxWidth().padding(16.dp),

@@ -9,8 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sociomusic.data.*
 import androidx.compose.animation.animateColorAsState
@@ -35,7 +37,7 @@ fun LyricsScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Cover(track?.artworkUrl, Modifier.fillMaxSize())
+        Cover(track?.artworkUrl, Modifier.fillMaxSize().blur(24.dp))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Column(Modifier.fillMaxSize()) {
@@ -51,16 +53,19 @@ fun LyricsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     else -> null
                 }
                 if (message != null) {
-                    Text(
-                        message,
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+                    val plain = state.lyrics?.plain
+                    if (!state.loading && !state.lyrics?.instrumental.orFalse() && !plain.isNullOrBlank() && lines.isEmpty()) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            plain.lines().filter { it.isNotBlank() }.forEach { lyricLine ->
+                                Text(lyricLine, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleLarge, lineHeight = MaterialTheme.typography.titleLarge.lineHeight)
+                            }
+                        }
+                    } else Text(message, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 } else {
                     LazyColumn(state = list, contentPadding = PaddingValues(24.dp)) {
                         itemsIndexed(lines) { i, line ->
                             val color by animateColorAsState(
-                                if (i == active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.4f),
+                                if (i == active) Color.White else Color.White.copy(alpha = 0.35f),
                                 label = "line"
                             )
                             val scale by animateFloatAsState(if (i == active) 1f else 0.9f, label = "scale")
@@ -74,8 +79,8 @@ fun LyricsScreen(vm: MainViewModel, onBack: () -> Unit) {
                                         scaleY = scale
                                         transformOrigin = TransformOrigin(0f, 0.5f)
                                     },
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (i == active) 26.sp else 20.sp),
+                                fontWeight = if (i == active) FontWeight.Bold else FontWeight.Medium,
                                 color = color
                             )
                         }
@@ -115,3 +120,5 @@ private fun ManualSearch(vm: MainViewModel, track: Track, close: () -> Unit) {
         dismissButton = { TextButton(onClick = close) { Text("Закрыть") } }
     )
 }
+
+private fun Boolean?.orFalse() = this ?: false

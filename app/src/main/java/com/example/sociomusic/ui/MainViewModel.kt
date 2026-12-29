@@ -10,6 +10,7 @@ import com.example.sociomusic.data.Lyrics
 import com.example.sociomusic.data.Track
 import com.example.sociomusic.data.WaveSource
 import com.example.sociomusic.data.local.PlaylistEntity
+import com.example.sociomusic.data.local.ListenEventEntity
 import com.example.sociomusic.playback.PlayerConnection
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -222,6 +223,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun newPlaylist(name: String) = viewModelScope.launch { repo.createPlaylist(name) }
 
     fun clearHistory() = viewModelScope.launch { repo.clearHistory() }
+
+    suspend fun listenEventsBetween(from: Long, until: Long): List<ListenEventEntity> = repo.listenEventsBetween(from, until)
 
     suspend fun exportBackup() = repo.exportBackup()
     suspend fun importBackup(json: String) = repo.importBackup(json)

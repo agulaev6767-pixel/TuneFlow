@@ -39,3 +39,17 @@ data class PlaylistEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val
 data class PlaylistTrackEntity(val playlistId: Long, val trackId: String, val addedAt: Long)
 
 data class PlaylistArtwork(val playlistId: Long, val artworkUrl: String?)
+
+
+@Entity(tableName = "listen_events", indices = [Index("timestamp"), Index("trackId")])
+data class ListenEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val trackId: String,
+    val title: String,
+    val artist: String,
+    val artUrl: String?,
+    val source: String,
+    val durationPlayedMs: Long,
+    val timestamp: Long,
+    val hourOfDay: Int
+)

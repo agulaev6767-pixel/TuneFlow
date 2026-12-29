@@ -7,8 +7,8 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [TrackEntity::class, FavoriteEntity::class, HistoryEntity::class,
-        PlaylistEntity::class, PlaylistTrackEntity::class],
-    version = 1,
+        PlaylistEntity::class, PlaylistTrackEntity::class, ListenEventEntity::class],
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -16,6 +16,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "sociomusic.db").build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "sociomusic.db").fallbackToDestructiveMigration().build()
     }
 }

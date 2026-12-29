@@ -66,27 +66,27 @@ fun WaveScreen(vm: MainViewModel) {
     val today = remember(favorites, recent) { (favorites + recent).distinctBy { it.id }.shuffled().take(8) }
 
     CoverGradientBackground(player.track?.artworkUrl, Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 140.dp)) {
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Моя волна", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+                Text("Моя волна", color = Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                 SoundWave(player.isPlaying) { vm.startWave() }
                 Text("Запустить волну", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
-                if (status.isNotEmpty()) Text(status)
-                Text("Настроение", style = MaterialTheme.typography.titleMedium)
+                if (status.isNotEmpty()) Text(status, color = Color(0xFFA1A1AA))
+                Text("Настроение", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(moods) { (label, query) ->
                         FilterChip(mood == query, { vm.mood.value = query }, { Text(label) }, modifier = Modifier.springPress { vm.mood.value = query })
                     }
                 }
-                Text("Источники", style = MaterialTheme.typography.titleMedium)
+                Text("Источники", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf(WaveSource.ALL to "Все источники", WaveSource.SOUNDCLOUD to "Ремиксы / SoundCloud", WaveSource.OFFICIAL to "Официальные треки")) { (value, label) ->
                         FilterChip(source == value, { vm.waveSource.value = value }, { Text(label) }, modifier = Modifier.springPress { vm.waveSource.value = value })
                     }
                 }
-                Text("Слушайте сегодня", style = MaterialTheme.typography.titleLarge)
-                if (today.isEmpty()) Text("Послушайте или лайкните пару треков, и они появятся здесь")
+                Text("Слушайте сегодня", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                if (today.isEmpty()) Text("Послушайте или лайкните пару треков, и они появятся здесь", color = Color(0xFFA1A1AA))
             }
         }
         itemsIndexed(today) { i, t -> TrackRow(t, { vm.player.play(today, i) }) }

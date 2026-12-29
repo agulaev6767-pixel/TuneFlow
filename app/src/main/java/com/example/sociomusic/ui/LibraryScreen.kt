@@ -59,14 +59,14 @@ fun LibraryScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
                 IconButton(enabled = name.isNotBlank(), onClick = { vm.newPlaylist(name.trim()); name = "" }) { Icon(Icons.Filled.AddCircle, "Создать плейлист", tint = Color.White) }
             }
             if (playlists.isEmpty()) EmptyLibrary("Создайте первый плейлист")
-            else LazyVerticalGrid(modifier = Modifier.weight(1f), columns = GridCells.Fixed(2), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            else LazyVerticalGrid(modifier = Modifier.weight(1f), columns = GridCells.Fixed(2), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 140.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(playlists, key = { it.id }) { playlist ->
                     PlaylistCard(playlist, artworkMap[playlist.id].orEmpty(), artworkRows.count { it.playlistId == playlist.id }, onOpen = { vm.openPlaylist(playlist); onOpenPlaylist(playlist.id) }, onPlay = { vm.playPlaylist(playlist) })
                 }
             }
         } else {
             if (tracks.isEmpty()) EmptyLibrary(if (tab == 0) "Здесь появятся ваши любимые треки" else "История прослушивания пока пуста")
-            else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp)) {
+            else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 140.dp)) {
                 itemsIndexed(tracks, key = { _, t -> t.id }) { i, track ->
                     TrackRow(track, { vm.player.play(tracks, i) }) {
                         if (tab == 2) IconButton(onClick = { vm.removeFromPlaylist(track.id) }) { Icon(Icons.Filled.Close, "Убрать") }

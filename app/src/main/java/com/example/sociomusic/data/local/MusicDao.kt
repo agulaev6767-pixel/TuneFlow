@@ -5,6 +5,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MusicDao {
+    @Insert suspend fun insertListenEvent(event: ListenEventEntity): Long
+    @Update suspend fun updateListenEvent(event: ListenEventEntity)
+    @Query("SELECT * FROM listen_events ORDER BY timestamp DESC") suspend fun allListenEvents(): List<ListenEventEntity>
+    @Query("SELECT * FROM listen_events WHERE timestamp >= :from AND timestamp < :until ORDER BY timestamp DESC") suspend fun listenEventsBetween(from: Long, until: Long): List<ListenEventEntity>
+
     @Upsert suspend fun upsertTrack(track: TrackEntity)
     @Upsert suspend fun upsertTracks(items: List<TrackEntity>)
 
