@@ -13,7 +13,11 @@ class MusicRepository(
     private val dao: MusicDao,
     val settings: com.example.sociomusic.data.SettingsStore
 ) {
-    suspend fun search(query: String, sourceMode: WaveSource = WaveSource.ALL) = source.search(query.trim(), sourceMode)
+    suspend fun search(query: String, sourceMode: WaveSource = WaveSource.ALL): List<Track> {
+        val local = dao.searchLocalTracks(query.trim()).map { it.toTrack() }
+        val online = source.search(query.trim(), sourceMode)
+        return (local + online).distinctBy { it.id }
+    }
 
     suspend fun importYoutubePlaylist(url: String, requestedName: String? = null): Pair<String, Int> {
         val (extractedName, tracks) = source.importYoutubePlaylist(url)
@@ -78,7 +82,7 @@ class MusicRepository(
         }) } })
         root.put("favorites", org.json.JSONArray().apply { dao.allFavorites().forEach { put(org.json.JSONObject().put("trackId", it.trackId).put("addedAt", it.addedAt)) } })
         root.put("history", org.json.JSONArray().apply { dao.allHistory().forEach { put(org.json.JSONObject().put("trackId", it.trackId).put("playedAt", it.playedAt)) } })
-        root.put("playlists", org.json.JSONArray().apply { dao.allPlaylists().forEach { put(org.json.JSONObject().put("id", it.id).put("name", it.name)) } })
+        root.put("playlists", org.json.JSONArray().apply { dao.allPlaylists().forEach { put(org.json.JSONObject().put("id", it.id).put("name", it.name).put("customArtUri", it.customArtUri)) } })
         root.put("playlistTracks", org.json.JSONArray().apply { dao.allPlaylistTracks().forEach { put(org.json.JSONObject().put("playlistId", it.playlistId).put("trackId", it.trackId).put("addedAt", it.addedAt)) } })
         return root.toString(2)
     }
@@ -92,7 +96,7 @@ class MusicRepository(
         } }
         val favorites = (0 until array("favorites").length()).map { i -> array("favorites").getJSONObject(i).let { FavoriteEntity(it.getString("trackId"), it.optLong("addedAt")) } }
         val history = (0 until array("history").length()).map { i -> array("history").getJSONObject(i).let { HistoryEntity(it.getString("trackId"), it.optLong("playedAt")) } }
-        val playlists = (0 until array("playlists").length()).map { i -> array("playlists").getJSONObject(i).let { PlaylistEntity(it.getLong("id"), it.getString("name")) } }
+        val playlists = (0 until array("playlists").length()).map { i -> array("playlists").getJSONObject(i).let { PlaylistEntity(it.getLong("id"), it.getString("name"), it.optString("customArtUri").takeIf { uri -> uri.isNotBlank() && uri != "null" }) } }
         val playlistTracks = (0 until array("playlistTracks").length()).map { i -> array("playlistTracks").getJSONObject(i).let { PlaylistTrackEntity(it.getLong("playlistId"), it.getString("trackId"), it.optLong("addedAt")) } }
         dao.restoreData(tracks, favorites, history, playlists, playlistTracks)
         root.optJSONObject("settings")?.let { o ->
@@ -132,6 +136,11 @@ class MusicRepository(
     }
 
     suspend fun createPlaylist(name: String) = dao.createPlaylist(PlaylistEntity(name = name))
+    suspend fun updatePlaylist(playlist: PlaylistEntity) = dao.updatePlaylist(playlist)
+    fun recentSearches() = settings.recentSearches()
+    fun addSearch(query: String) = settings.addSearch(query)
+    fun removeSearch(query: String) = settings.removeSearch(query)
+    fun clearSearches() = settings.clearSearches()
     suspend fun deletePlaylist(playlist: PlaylistEntity) = dao.deletePlaylist(playlist)
     fun playlistTracks(id: Long) = dao.playlistTracks(id).asTracks()
 

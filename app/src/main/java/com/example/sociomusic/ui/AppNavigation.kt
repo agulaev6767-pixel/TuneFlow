@@ -53,7 +53,7 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
     val mainRoute = route in listOf("wave", "search", "library")
 
     SocioTheme(accent, settings.theme == AccentTheme.AMOLED) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).background(Brush.verticalGradient(0f to accent.copy(alpha = .16f), .55f to Color.Transparent)).background(Color(0xFF08080A).copy(alpha = .78f))) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().background(Brush.verticalGradient(0f to accent.copy(alpha = .16f), .55f to Color.Transparent)).background(Color(0xFF08080A).copy(alpha = .78f))) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {

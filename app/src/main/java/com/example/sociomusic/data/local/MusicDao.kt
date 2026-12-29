@@ -14,6 +14,7 @@ interface MusicDao {
     @Upsert suspend fun upsertTracks(items: List<TrackEntity>)
 
     @Query("SELECT * FROM tracks") suspend fun allTracks(): List<TrackEntity>
+    @Query("SELECT * FROM tracks WHERE title LIKE '%' || :query || '%' OR artist LIKE '%' || :query || '%' ORDER BY title LIMIT 40") suspend fun searchLocalTracks(query: String): List<TrackEntity>
     @Query("SELECT * FROM favorites") suspend fun allFavorites(): List<FavoriteEntity>
     @Query("SELECT * FROM history") suspend fun allHistory(): List<HistoryEntity>
     @Query("SELECT * FROM playlists") suspend fun allPlaylists(): List<PlaylistEntity>
@@ -76,6 +77,8 @@ interface MusicDao {
         }
         return playlistId
     }
+
+    @Update suspend fun updatePlaylist(playlist: PlaylistEntity)
 
     @Delete suspend fun deletePlaylist(playlist: PlaylistEntity)
 

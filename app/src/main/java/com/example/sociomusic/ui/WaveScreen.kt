@@ -27,30 +27,38 @@ private val moods = listOf(
 @Composable
 fun SoundWave(playing: Boolean, onStart: () -> Unit) {
     val color = MaterialTheme.colorScheme.primary
-    val phase = if (playing) rememberInfiniteTransition(label = "wave").animateFloat(
-        0f, 6.283f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "phase"
-    ).value else 0f
-    Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+    val transition = rememberInfiniteTransition(label = "living-wave")
+    val phase by transition.animateFloat(0f, (Math.PI * 2).toFloat(), infiniteRepeatable(
+        animation = tween(if (playing) 1700 else 9000, easing = LinearEasing), repeatMode = RepeatMode.Restart
+    ), label = "wave-phase")
+    val pulse by transition.animateFloat(.94f, if (playing) 1.16f else 1.02f, infiniteRepeatable(
+        animation = tween(if (playing) 850 else 4200, easing = FastOutSlowInEasing, repeatMode = RepeatMode.Reverse)
+    ), label = "wave-pulse")
+    Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val columns = 31
-            val rows = 9
-            val dx = size.width / (columns + 1)
-            val dy = size.height / (rows + 1)
-            repeat(columns) { xIndex ->
-                val x = dx * (xIndex + 1)
-                val envelope = kotlin.math.sin((xIndex.toFloat() / columns) * Math.PI).toFloat()
-                repeat(rows) { yIndex ->
-                    val wave = kotlin.math.sin(xIndex * .38f + phase + yIndex * .31f)
-                    val center = size.height / 2f + wave * size.height * .18f * envelope
-                    val y = dy * (yIndex + 1)
-                    val distance = kotlin.math.abs(y - center)
-                    val alpha = (1f - distance / (size.height * .42f)).coerceIn(.08f, .8f)
-                    drawCircle(color.copy(alpha = alpha), radius = if (playing) 2.4.dp.toPx() else 1.8.dp.toPx(), center = Offset(x, y))
+            val amplitude = size.height * if (playing) .22f else .10f
+            val centerY = size.height * .50f
+            repeat(5) { layer ->
+                val path = androidx.compose.ui.graphics.Path()
+                val points = 90
+                for (i in 0..points) {
+                    val x = size.width * i / points
+                    val normalized = i.toFloat() / points
+                    val envelope = kotlin.math.sin(normalized * Math.PI).toFloat().coerceAtLeast(0f)
+                    val wave = kotlin.math.sin(normalized * 13.5 + phase * (1f + layer * .075f) + layer * 1.17).toFloat()
+                    val secondary = kotlin.math.sin(normalized * 25.0 - phase * .52 + layer).toFloat() * .24f
+                    val y = centerY + (wave + secondary) * amplitude * envelope * (1f - layer * .105f) + (layer - 2) * 7.dp.toPx()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
+                val tint = when (layer % 3) { 0 -> color; 1 -> Color(0xFF67E9E0); else -> Color(0xFFB36BFF) }
+                drawPath(path, tint.copy(alpha = .10f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 18.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(path, tint.copy(alpha = if (playing) .70f else .38f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = (3.5f - layer * .35f).dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
         }
-        FilledIconButton(onClick = onStart, modifier = Modifier.size(82.dp).springPress(onStart), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
-            Icon(if (playing) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow, "Запустить волну", modifier = Modifier.size(38.dp))
+        Box(Modifier.size(112.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.background(color.copy(alpha = if (playing) .12f else .055f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            FilledIconButton(onClick = onStart, modifier = Modifier.size(82.dp).springPress(onStart), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                Icon(if (playing) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow, "Запустить волну", modifier = Modifier.size(38.dp))
+            }
         }
     }
 }

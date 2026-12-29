@@ -23,6 +23,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as App).repository
     val player = PlayerConnection(app)
     val query = MutableStateFlow("")
+    private val _recentSearches = MutableStateFlow(repo.recentSearches())
+    val recentSearches = _recentSearches.asStateFlow()
+    fun recordSearch(value: String) { repo.addSearch(value); _recentSearches.value = repo.recentSearches() }
+    fun removeSearch(value: String) { repo.removeSearch(value); _recentSearches.value = repo.recentSearches() }
+    fun clearSearches() { repo.clearSearches(); _recentSearches.value = emptyList() }
+    fun renamePlaylist(playlist: PlaylistEntity, name: String, artUri: String?) = viewModelScope.launch {
+        repo.updatePlaylist(playlist.copy(name = name.trim().ifBlank { playlist.name }, customArtUri = artUri))
+        openedPlaylist.value = playlist.copy(name = name.trim().ifBlank { playlist.name }, customArtUri = artUri)
+    }
+    fun addTrackToOpenedPlaylist(track: Track) { openedPlaylist.value?.let { addToPlaylist(it.id, track) } }
     private val current = player.state.map { it.track }.distinctUntilChangedBy { it?.id }
 
     val search = combine(query.map { it.trim() }.distinctUntilChanged().debounce(500), repo.settings.settings) { q, prefs ->
@@ -35,6 +45,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty()) emit(SearchState()) else {
             emit(SearchState(loading = true))
             emit(try {
+                repo.addSearch(q); _recentSearches.value = repo.recentSearches()
                 SearchState(results = repo.search(q, sourceMode))
             } catch (e: CancellationException) {
                 throw e
@@ -237,6 +248,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (tracks.isNotEmpty()) player.play(if (shuffle) tracks.shuffled() else tracks, 0)
     }
 
+    fun likeCurrent() { val track = player.state.value.track ?: return; viewModelScope.launch { repo.setFavorite(track, true) } }
+
     fun toggleLike() {
         val track = player.state.value.track ?: return
         viewModelScope.launch { repo.setFavorite(track, !liked.value) }
@@ -247,6 +260,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun createPlaylist(name: String, track: Track) = viewModelScope.launch {
         repo.addToPlaylist(repo.createPlaylist(name), track)
     }
+
+    fun removeTrackFromPlaylist(playlistId: Long, trackId: String) = viewModelScope.launch { repo.removeFromPlaylist(playlistId, trackId) }
 
     fun removeFromPlaylist(trackId: String) = viewModelScope.launch {
         openedPlaylist.value?.let { repo.removeFromPlaylist(it.id, trackId) }

@@ -1,6 +1,9 @@
 package com.example.sociomusic.ui
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -30,10 +33,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit) {
     val state by vm.player.state.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf(false) }
+    var celebration by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(celebration) { if (celebration) { kotlinx.coroutines.delay(1800); celebration = false } }
     val track = state.track ?: return
     val coverFilter = settings.coverFilter
     val back: @Composable () -> Unit = {
@@ -44,11 +51,15 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
     if (settings.playerStyle == PlayerStyle.FULL) {
         CoverGradientBackground(track.artworkUrl, Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
-            Cover(track.artworkUrl, Modifier.fillMaxSize().graphicsLayer { scaleX = coverScale; scaleY = coverScale }, filter = coverFilter)
+            Box(Modifier.fillMaxSize()) {
+                Cover(track.artworkUrl, Modifier.fillMaxSize().graphicsLayer { scaleX = coverScale; scaleY = coverScale }.combinedClickable(onClick = {}, onLongClick = { vm.likeCurrent(); haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); celebration = true }), filter = coverFilter)
+                if (celebration) HeartBurst(Modifier.fillMaxSize())
+            }
             val bg = MaterialTheme.colorScheme.background
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.8f to bg)))
             back()
             Column(Modifier.align(Alignment.BottomCenter).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (settings.cyberCassette) CyberCassette(state.isPlaying)
                 Controls(vm, track, onLyrics) { dialog = true }
             }
         }
@@ -61,14 +72,15 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
         ) {
             Box(Modifier.align(Alignment.Start)) { back() }
             if (settings.playerStyle == PlayerStyle.VINYL) Box(Modifier.fillMaxWidth().graphicsLayer { scaleX = coverScale; scaleY = coverScale }) { Vinyl(track.artworkUrl, state.isPlaying, coverFilter) }
-            else Cover(
-                track.artworkUrl,
-                Modifier.fillMaxWidth().aspectRatio(1f)
+            else Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                Cover(track.artworkUrl, Modifier.fillMaxSize()
                     .shadow(32.dp, RoundedCornerShape(28.dp), spotColor = MaterialTheme.colorScheme.primary)
-                    .clip(RoundedCornerShape(28.dp)).graphicsLayer { scaleX = coverScale; scaleY = coverScale },
-                filter = coverFilter
-            )
+                    .clip(RoundedCornerShape(28.dp)).graphicsLayer { scaleX = coverScale; scaleY = coverScale }
+                    .combinedClickable(onClick = {}, onLongClick = { vm.likeCurrent(); haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); celebration = true }), filter = coverFilter)
+                if (celebration) HeartBurst(Modifier.fillMaxSize())
+            }
             Spacer(Modifier.height(24.dp))
+            if (settings.cyberCassette) CyberCassette(state.isPlaying)
             Controls(vm, track, onLyrics) { dialog = true }
         }
         }
@@ -171,4 +183,33 @@ fun PlaylistDialog(vm: MainViewModel, track: Track, close: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = close) { Text("Отмена") } }
     )
+}
+
+@Composable
+private fun HeartBurst(modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        val symbols = listOf("♥", "♫", "♪", "♥", "✦", "♫", "♥")
+        symbols.forEachIndexed { index, symbol ->
+            val x = listOf(-.36f, -.22f, -.08f, .08f, .22f, .36f, 0f)[index]
+            val y = listOf(-.35f, -.48f, -.28f, -.44f, -.30f, -.48f, -.56f)[index]
+            Text(symbol, color = if (index % 2 == 0) Color(0xFFFF5C9A) else Color(0xFF66F4E0), style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.offset(150.dp * x, 150.dp * y))
+        }
+    }
+}
+
+@Composable
+private fun CyberCassette(playing: Boolean) {
+    val rotation = remember { Animatable(0f) }
+    LaunchedEffect(playing) {
+        while (playing) rotation.animateTo(rotation.value + 360f, tween(2200, easing = LinearEasing))
+    }
+    Row(Modifier.padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xDD151A2C)).border(1.dp, Color(0xFF55F3E2), RoundedCornerShape(14.dp)).padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        repeat(2) {
+            Box(Modifier.size(34.dp).rotate(rotation.value).border(3.dp, Color(0xFFFF5C9A), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(9.dp).background(Color(0xFF55F3E2), CircleShape))
+            }
+        }
+        Text("CYBER CASSETTE", color = Color(0xFF55F3E2), style = MaterialTheme.typography.labelSmall)
+    }
 }

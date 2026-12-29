@@ -81,9 +81,10 @@ fun LibraryScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
 }
 
 @Composable private fun PlaylistCard(playlist: PlaylistEntity, covers: List<String>, trackCount: Int, onOpen: () -> Unit, onPlay: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF141418)).clickable(onClick = onOpen).padding(10.dp)) {
+    Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF141418)).springPress(onOpen).padding(10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF3B294B), Color(0xFF172E3A))))) {
-            if (covers.size < 4) Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.align(Alignment.Center).size(48.dp))
+            if (playlist.customArtUri != null) Cover(playlist.customArtUri, Modifier.fillMaxSize())
+            else if (covers.size < 4) Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = .8f), modifier = Modifier.align(Alignment.Center).size(48.dp))
             else {
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.weight(1f)) { covers.getOrNull(0)?.let { PlaylistTile(it, Modifier.weight(1f)) } ?: PlaylistBlank(Modifier.weight(1f)); covers.getOrNull(1)?.let { PlaylistTile(it, Modifier.weight(1f)) } ?: PlaylistBlank(Modifier.weight(1f)) }

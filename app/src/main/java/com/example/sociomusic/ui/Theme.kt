@@ -100,8 +100,10 @@ fun CoverGradientBackground(url: String?, modifier: Modifier = Modifier, content
 fun Modifier.springPress(onClick: () -> Unit): Modifier {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(pressed) { if (pressed) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.91f else 1f,
+        targetValue = if (pressed) 0.90f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
         label = "spring-press"
     )

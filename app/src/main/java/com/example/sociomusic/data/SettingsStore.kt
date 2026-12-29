@@ -23,7 +23,8 @@ data class AppSettings(
     val glassBlur: Float = 0.55f,
     val searchPriority: SearchPriority = SearchPriority.ALL,
     val audioQuality: AudioQuality = AudioQuality.AUTO,
-    val autoLyrics: Boolean = true
+    val autoLyrics: Boolean = true,
+    val cyberCassette: Boolean = false
 )
 
 class SettingsStore(context: Context) {
@@ -44,7 +45,8 @@ class SettingsStore(context: Context) {
         prefs.getFloat("glassBlur", 0.55f),
         read("searchPriority", SearchPriority.ALL),
         read("audioQuality", AudioQuality.AUTO),
-        prefs.getBoolean("autoLyrics", true)
+        prefs.getBoolean("autoLyrics", true),
+        prefs.getBoolean("cyberCassette", false)
     )
 
     fun update(value: AppSettings) {
@@ -58,9 +60,20 @@ class SettingsStore(context: Context) {
             .putFloat("glassBlur", value.glassBlur.coerceIn(0f, 1f))
             .putString("searchPriority", value.searchPriority.name)
             .putString("audioQuality", value.audioQuality.name)
-            .putBoolean("autoLyrics", value.autoLyrics).apply()
+            .putBoolean("autoLyrics", value.autoLyrics)
+            .putBoolean("cyberCassette", value.cyberCassette).apply()
         _settings.value = value
     }
+
+    fun recentSearches(): List<String> = prefs.getString("recent_searches", "").orEmpty().split("\n").filter { it.isNotBlank() }.take(15)
+    fun addSearch(query: String) {
+        val q = query.trim()
+        if (q.isBlank()) return
+        val next = (listOf(q) + recentSearches().filterNot { it.equals(q, true) }).take(15)
+        prefs.edit().putString("recent_searches", next.joinToString("\n")).apply()
+    }
+    fun removeSearch(query: String) = prefs.edit().putString("recent_searches", recentSearches().filterNot { it == query }.joinToString("\n")).apply()
+    fun clearSearches() = prefs.edit().remove("recent_searches").apply()
 
     /** Тексты, выбранные вручную. */
     fun savedLyrics(trackId: String) = prefs.getString("lyrics:$trackId", null)

@@ -24,7 +24,7 @@ data class FavoriteEntity(@PrimaryKey val trackId: String, val addedAt: Long)
 data class HistoryEntity(@PrimaryKey val trackId: String, val playedAt: Long)
 
 @Entity(tableName = "playlists")
-data class PlaylistEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String)
+data class PlaylistEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String, val customArtUri: String? = null)
 
 @Entity(
     tableName = "playlist_tracks",

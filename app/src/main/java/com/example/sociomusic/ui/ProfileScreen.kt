@@ -27,6 +27,8 @@ import com.example.sociomusic.data.*
 @Composable
 fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    var logoTaps by remember { mutableIntStateOf(0) }
+    var secretUnlocked by remember { mutableStateOf(false) }
     val history by vm.historyCount.collectAsStateWithLifecycle()
     val favorites by vm.favoriteCount.collectAsStateWithLifecycle()
     val playlists by vm.playlistCount.collectAsStateWithLifecycle()
@@ -58,7 +60,7 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
     Column(Modifier.fillMaxSize().background(Color(0xFF08080A))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Назад", tint = Color.White) }
-            Text("Профиль и настройки", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+            Text("Профиль и настройки", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f).clickable { logoTaps++; if (logoTaps >= 7) { logoTaps = 0; vm.update(settings.copy(cyberCassette = !settings.cyberCassette)); secretUnlocked = true } })
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Card(
@@ -123,6 +125,7 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit, onOpenWrapped: () -> Un
             Spacer(Modifier.height(22.dp))
         }
     }
+    if (secretUnlocked) AlertDialog(onDismissRequest = { secretUnlocked = false }, title = { Text("Секретный режим") }, text = { Text(if (settings.cyberCassette) "Cyber Cassette включена" else "Cyber Cassette выключена") }, confirmButton = { TextButton(onClick = { secretUnlocked = false }) { Text("ОК") } })
     if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить историю?") }, text = { Text("История прослушивания будет удалена. Избранное и плейлисты останутся." ) }, confirmButton = { TextButton(onClick = { vm.clearHistory(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
 }
 

@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [TrackEntity::class, FavoriteEntity::class, HistoryEntity::class,
         PlaylistEntity::class, PlaylistTrackEntity::class, ListenEventEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
