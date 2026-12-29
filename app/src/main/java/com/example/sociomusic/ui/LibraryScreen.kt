@@ -80,9 +80,11 @@ fun LibraryScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
             else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 140.dp)) {
                 itemsIndexed(tracks, key = { _, t -> t.id }) { i, track ->
                     TrackRow(track, { vm.player.play(tracks, i) }) {
-                        DownloadTrackButton(vm, track)
-                        if (tab == 2) BIconButton(onClick = { vm.removeFromPlaylist(track.id) }) { Icon(Icons.Filled.Close, "Убрать") }
-                        else BIconButton(onClick = { adding = track }) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "В плейлист") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            DownloadTrackButton(vm, track)
+                            if (tab == 2) BIconButton(onClick = { vm.removeFromPlaylist(track.id) }) { Icon(Icons.Filled.Close, "Убрать", tint = Color.White) }
+                            else BIconButton(onClick = { adding = track }) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "В плейлист", tint = Color.White) }
+                        }
                     }
                 }
             }

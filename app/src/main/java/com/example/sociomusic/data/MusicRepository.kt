@@ -20,9 +20,19 @@ class MusicRepository(
     val downloaded = dao.downloadedTracks().asTracks()
     suspend fun download(track: Track, onProgress: (Float) -> Unit = {}) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         dao.upsertTrack(track.toEntity())
-        val audio = source.resolveDownload(track, settings.settings.value.audioQuality)
         val target = offlineFile(track.id)
-        OfflineDownloader(http).save(audio, target, onProgress)
+        val downloader = OfflineDownloader(http)
+        val primary = runCatching {
+            val audio = source.resolveDownload(track, settings.settings.value.audioQuality)
+            downloader.save(audio, target, onProgress)
+        }
+        if (primary.isFailure) {
+            val cleanQuery = "${track.artist} - ${track.title}".replace(Regex("[☆\[\]()]"), " ").trim()
+            val alt = source.search(cleanQuery, WaveSource.OFFICIAL).firstOrNull()
+                ?: throw (primary.exceptionOrNull() ?: java.io.IOException("Не удалось скачать трек"))
+            val altAudio = source.resolveDownload(alt, settings.settings.value.audioQuality)
+            downloader.save(altAudio, target, onProgress)
+        }
         dao.markDownloaded(DownloadedTrackEntity(track.id, System.currentTimeMillis(), android.net.Uri.fromFile(target).toString()))
         onProgress(1f)
     }
