@@ -52,7 +52,6 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
 
     val coverScale by animateFloatAsState(if (state.isPlaying) 1f else 0.90f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "cover-pause-scale")
     val spectrum = rememberSpectrum(state.isPlaying)
-    val halo = MaterialTheme.colorScheme.primary
     var gestures by remember { mutableStateOf(false) }
     if (gestures) GestureMode(vm, track) { gestures = false }
     val pulse = Modifier.graphicsLayer { val k = coverScale * (1f + spectrum.value.bass() * .04f); scaleX = k; scaleY = k }
@@ -65,10 +64,10 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
             }
             val bg = MaterialTheme.colorScheme.background
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.8f to bg)))
+            Box(Modifier.fillMaxSize().ambientGlow(spectrum, state.isPlaying, track.artworkUrl, .66f))
             back()
             Column(Modifier.align(Alignment.BottomCenter).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (settings.cyberCassette) CyberCassette(state.isPlaying)
-                Box(Modifier.fillMaxWidth().height(24.dp).beatHalo(spectrum, halo, false))
                 Controls(vm, track, onLyrics) { dialog = true }
             }
             BIconButton({ gestures = true }, Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Swipe, "Режим жестов") }
@@ -81,8 +80,8 @@ fun NowPlayingScreen(vm: MainViewModel, onBack: () -> Unit, onLyrics: () -> Unit
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { back(); BIconButton({ gestures = true }) { Icon(Icons.Filled.Swipe, "Режим жестов") } }
-            if (settings.playerStyle == PlayerStyle.VINYL) Box(Modifier.fillMaxWidth().padding(16.dp).then(pulse).beatHalo(spectrum, halo, true)) { Vinyl(track.artworkUrl, state.isPlaying, coverFilter) }
-            else Box(Modifier.fillMaxWidth().padding(12.dp).aspectRatio(1f).then(pulse).beatHalo(spectrum, halo, false)) {
+            if (settings.playerStyle == PlayerStyle.VINYL) Box(Modifier.fillMaxWidth().padding(16.dp).ambientGlow(spectrum, state.isPlaying, track.artworkUrl).then(pulse)) { Vinyl(track.artworkUrl, state.isPlaying, coverFilter) }
+            else Box(Modifier.fillMaxWidth().padding(12.dp).aspectRatio(1f).ambientGlow(spectrum, state.isPlaying, track.artworkUrl).then(pulse)) {
                 Cover(track.artworkUrl, Modifier.fillMaxSize()
                     .shadow(32.dp, RoundedCornerShape(28.dp), spotColor = MaterialTheme.colorScheme.primary)
                     .clip(RoundedCornerShape(28.dp))
@@ -171,10 +170,10 @@ private fun Controls(vm: MainViewModel, track: Track, onLyrics: () -> Unit, onAd
             )
         }
     }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
-        BTextButton(onClick = { effectsOpen = true }) { Icon(Icons.Filled.Equalizer, null); Text("Звук и эффекты") }
-        BTextButton(onClick = { queueOpen = true }) { Icon(Icons.Filled.QueueMusic, null); Text("Очередь") }
-        BTextButton(onClick = { sleepOpen = true }) { Icon(Icons.Filled.Bedtime, null); Text(sleepRemaining?.let { "${(it/60000).toString().padStart(2,'0')}:${((it/1000)%60).toString().padStart(2,'0')}" } ?: "Таймер") }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+        BTextButton(onClick = { effectsOpen = true }) { Icon(Icons.Filled.Equalizer, null); Text("Звук и эффекты", maxLines = 1, softWrap = false) }
+        BTextButton(onClick = { queueOpen = true }) { Icon(Icons.Filled.QueueMusic, null); Text("Очередь", maxLines = 1, softWrap = false) }
+        BTextButton(onClick = { sleepOpen = true }) { Icon(Icons.Filled.Bedtime, null); Text(sleepRemaining?.let { "${(it/60000).toString().padStart(2,'0')}:${((it/1000)%60).toString().padStart(2,'0')}" } ?: "Таймер", maxLines = 1, softWrap = false) }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
         BIconButton(onClick = { vm.toggleLike() }) {
@@ -189,7 +188,7 @@ private fun Controls(vm: MainViewModel, track: Track, onLyrics: () -> Unit, onAd
             Text("Bass Boost · ${bass.toInt()}%")
             Slider(value = bass, onValueChange = { bass = it; vm.player.setBass(it.toInt()) }, valueRange = 0f..100f)
             Text("Эквалайзер", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Обычный", "Bass", "Фонек/Рэп", "Рок", "Вокал").forEach { label -> BFilterChip(selected = preset == label, onClick = { preset = label; val levels = when(label) { "Bass" -> listOf(80,60,20,0,20); "Фонек/Рэп" -> listOf(90,60,20,40,60); "Рок" -> listOf(60,20,-20,40,70); "Вокал" -> listOf(-30,0,50,70,50); else -> listOf(0,0,0,0,0) }; bandLevels = levels.map { it.toFloat() }; levels.forEachIndexed { i,v -> vm.player.setBand(i.toShort(), v) } }, label = { Text(label) }) } }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Обычный", "Bass", "Фонек/Рэп", "Рок", "Вокал").forEach { label -> BFilterChip(selected = preset == label, onClick = { preset = label; val levels = when(label) { "Bass" -> listOf(80,60,20,0,20); "Фонек/Рэп" -> listOf(90,60,20,40,60); "Рок" -> listOf(60,20,-20,40,70); "Вокал" -> listOf(-30,0,50,70,50); else -> listOf(0,0,0,0,0) }; bandLevels = levels.map { it.toFloat() }; levels.forEachIndexed { i,v -> vm.player.setBand(i.toShort(), v) } }, label = { Text(label, maxLines = 1, softWrap = false) }) } }
             listOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz").forEachIndexed { i, label -> Row(verticalAlignment = Alignment.CenterVertically) { Text(label, modifier = Modifier.width(58.dp), style = MaterialTheme.typography.labelSmall); Slider(value = bandLevels[i], onValueChange = { next -> bandLevels = bandLevels.toMutableList().also { it[i] = next }; vm.player.setBand(i.toShort(), next.toInt()) }, valueRange = -100f..100f) } }
             Text("Скорость и питч · ${"%.2f".format(speed)}x")
             Slider(value = speed, onValueChange = { speed = it; vm.player.setSpeed(it) }, valueRange = .8f..1.25f)

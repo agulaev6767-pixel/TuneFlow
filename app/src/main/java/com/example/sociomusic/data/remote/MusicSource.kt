@@ -131,6 +131,27 @@ class MusicSource {
         return result
     }
 
+    /** Для офлайна: прямой поток → тот же трек в YouTube Music → HLS. */
+    suspend fun resolveDownload(track: Track, quality: AudioQuality): AudioSource = withContext(Dispatchers.IO) {
+        val own = attempt { resolveBlocking(track.id, quality) }
+        own.getOrNull()?.takeIf { !it.isHls }?.let { return@withContext it }
+        if (track.source == "SoundCloud") {
+            fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 1 }.toSet()
+            val wanted = words(track.title)
+            val matches = attempt { searchIn(ServiceList.YouTube, "music_songs", "${track.artist} - ${track.title}", "YouTube Music") }
+                .getOrDefault(emptyList())
+                .filter {
+                    // только тот же трек: близкая длительность и совпадающее название
+                    track.durationSec > 0 && kotlin.math.abs(it.durationSec - track.durationSec) <= 7 &&
+                        wanted.isNotEmpty() && words("${it.artist} ${it.title}").count { w -> w in wanted } * 10 >= wanted.size * 7
+                }
+            for (match in matches.take(3)) {
+                attempt { resolveBlocking(match.id, quality) }.getOrNull()?.takeIf { !it.isHls }?.let { return@withContext it }
+            }
+        }
+        own.getOrThrow()
+    }
+
     /** Вызывать при ошибке 403, чтобы получить свежую ссылку. */
     fun invalidate(trackId: String) { cache.keys.removeAll { it.startsWith("$trackId:") } }
 }

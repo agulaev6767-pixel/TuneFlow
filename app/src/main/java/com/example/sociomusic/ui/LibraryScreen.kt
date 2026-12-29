@@ -49,11 +49,11 @@ fun LibraryScreen(vm: MainViewModel, onOpenPlaylist: (Long) -> Unit = {}) {
             Text("Медиатека", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
             BTextButton(onClick = { importing = true }) { Icon(Icons.Filled.AddLink, null); Spacer(Modifier.width(6.dp)); Text("Перенести плейлист", color = Color.White) }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Мои треки", "История", "Плейлисты", "Скачанное").forEachIndexed { i, title ->
                 val selected = tab == i
                 BTextButton(onClick = { tab = i }, modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Color.White else Color(0xFF17171C))) {
-                    Text(title, color = if (selected) Color(0xFF08080A) else Color(0xFFB7B7C0), fontWeight = FontWeight.SemiBold)
+                    Text(title, color = if (selected) Color(0xFF08080A) else Color(0xFFB7B7C0), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
         }

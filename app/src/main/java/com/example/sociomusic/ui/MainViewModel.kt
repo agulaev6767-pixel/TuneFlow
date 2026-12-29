@@ -45,7 +45,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty()) emit(SearchState()) else {
             emit(SearchState(loading = true))
             emit(try {
-                repo.addSearch(q); _recentSearches.value = repo.recentSearches()
                 SearchState(results = repo.search(q, sourceMode))
             } catch (e: CancellationException) {
                 throw e

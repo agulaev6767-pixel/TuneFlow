@@ -25,7 +25,7 @@ class App : Application() {
     val audioCache by lazy { SimpleCache(java.io.File(cacheDir, "media3_audio"), LeastRecentlyUsedCacheEvictor(512L * 1024L * 1024L), databaseProvider) }
     val repository by lazy {
         MusicRepository(musicSource, LrcLibApi(http), AppDatabase.create(this).dao(),
-            com.example.sociomusic.data.SettingsStore(this), audioCache, http)
+            com.example.sociomusic.data.SettingsStore(this), audioCache, http, java.io.File(filesDir, "offline_tracks"))
     }
 
     override fun onCreate() {

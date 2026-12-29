@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.sociomusic.playback.PlaybackAudioEffects
 import kotlin.math.*
+import kotlinx.coroutines.flow.collectLatest
 
 const val BARS = 48
 
@@ -84,25 +85,38 @@ fun rememberSpectrum(playing: Boolean): State<FloatArray> {
 
 fun FloatArray.bass() = (0 until 6).sumOf { this[it].toDouble() }.toFloat() / 6f
 
-/** Столбики вокруг обложки: по кругу (пластинка) или вдоль краёв квадрата. */
-fun Modifier.beatHalo(spectrum: State<FloatArray>, color: Color, round: Boolean) = drawBehind {
-    val s = spectrum.value
-    val max = 20.dp.toPx()
-    val c = center
-    for (i in 0 until BARS) {
-        val len = 2.dp.toPx() + s[if (i < BARS / 2) i else BARS - 1 - i] * max
-        val from: Offset
-        val dir: Offset
-        if (round) {
-            val a = i * 2 * PI.toFloat() / BARS
-            dir = Offset(cos(a), sin(a))
-            from = c + dir * (size.minDimension / 2)
-        } else {
-            val side = i / 12
-            val p = (i % 12 + .5f) / 12
-            dir = listOf(Offset(0f, -1f), Offset(1f, 0f), Offset(0f, 1f), Offset(-1f, 0f))[side]
-            from = listOf(Offset(p * size.width, 0f), Offset(size.width, p * size.height), Offset((1 - p) * size.width, size.height), Offset(0f, (1 - p) * size.height))[side]
-        }
-        drawLine(color.copy(alpha = .85f), from, from + dir * len, 4.dp.toPx(), StrokeCap.Round)
+/** Неоновое свечение позади обложки: дышит под басы, на паузе гаснет. */
+@Composable
+fun Modifier.ambientGlow(spectrum: State<FloatArray>, playing: Boolean, artworkUrl: String?, centerY: Float = .5f): Modifier {
+    val cover = rememberCoverColor(artworkUrl) ?: MaterialTheme.colorScheme.primary
+    // поднимаем яркость, чтобы тёмные обложки тоже светились
+    val neon = remember(cover) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(cover.toArgb(), hsv)
+        hsv[2] = hsv[2].coerceAtLeast(.9f)
+        Color(android.graphics.Color.HSVToColor(hsv))
+    }
+    val color by androidx.compose.animation.animateColorAsState(neon, tween(700), label = "glow-color")
+    val visible by animateFloatAsState(if (playing) 1f else 0f, tween(400), label = "glow-visible")
+    val bass = remember { Animatable(0f) }
+    LaunchedEffect(spectrum) {
+        snapshotFlow { spectrum.value.bass() }.collectLatest { bass.animateTo(it, spring(stiffness = Spring.StiffnessMedium)) }
+    }
+    return drawBehind {
+        if (visible <= 0f) return@drawBehind
+        val level = bass.value.coerceIn(0f, 1f)
+        val radius = size.width * (.74f + level * .16f)
+        val alpha = (.42f + level * .45f) * visible
+        val middle = Offset(size.width / 2, size.height * centerY)
+        drawCircle(
+            Brush.radialGradient(
+                0f to color.copy(alpha = alpha),
+                .55f to color.copy(alpha = alpha * .7f),
+                .78f to color.copy(alpha = alpha * .25f),
+                1f to Color.Transparent,
+                center = middle, radius = radius
+            ),
+            radius = radius, center = middle
+        )
     }
 }

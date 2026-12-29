@@ -127,19 +127,21 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
                         }
                     }
                 ) {
-                    composable("wave") { HomeScreen(vm) }
-                    composable("library") { LibraryScreen(vm) { id -> nav.navigate("playlist/$id") } }
-                    composable("search") { SearchScreen(vm) { id -> nav.navigate("playlist/$id") } }
-                    composable("profile") { ProfileScreen(vm, { nav.popBackStack() }) { nav.navigate("wrapped") { launchSingleTop = true } } }
-                    composable("wrapped") { WrappedScreen(vm) { nav.popBackStack() } }
+                    composable("wave") { Screen { HomeScreen(vm) } }
+                    composable("library") { Screen { LibraryScreen(vm) { id -> nav.navigate("playlist/$id") } } }
+                    composable("search") { Screen { SearchScreen(vm) { id -> nav.navigate("playlist/$id") } } }
+                    composable("profile") { Screen { ProfileScreen(vm, { nav.popBackStack() }) { nav.navigate("wrapped") { launchSingleTop = true } } } }
+                    composable("wrapped") { Screen { WrappedScreen(vm) { nav.popBackStack() } } }
                     composable("playlist/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                        Screen {
                         val id = entry.arguments?.getLong("id") ?: -1L
                         val playlist = playlists.firstOrNull { it.id == id }
                         if (playlist != null) PlaylistDetailScreen(vm, playlist) { nav.popBackStack() }
                         else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Плейлист не найден", color = Color.White) }
+                        }
                     }
-                    composable("player") { NowPlayingScreen(vm, { nav.popBackStack() }) { nav.navigate("lyrics") { launchSingleTop = true } } }
-                    composable("lyrics") { LyricsScreen(vm) { nav.popBackStack() } }
+                    composable("player") { Screen { NowPlayingScreen(vm, { nav.popBackStack() }) { nav.navigate("lyrics") { launchSingleTop = true } } } }
+                    composable("lyrics") { Screen { LyricsScreen(vm) { nav.popBackStack() } } }
                 }
                 LaunchedEffect(openLyrics) {
                     if (openLyrics) { nav.navigate("lyrics") { launchSingleTop = true }; onOpened() }
@@ -148,3 +150,7 @@ fun AppNavigation(vm: MainViewModel = viewModel(), openLyrics: Boolean = false, 
         }
     }
 }
+
+@Composable
+private fun Screen(content: @Composable () -> Unit) =
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF08080A), contentColor = Color.White, content = content)

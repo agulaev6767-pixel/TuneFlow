@@ -44,7 +44,7 @@ class LazyMediaSource(
                 result.onSuccess { audio ->
                     val resolved = item.buildUpon()
                         .setUri(audio.url)
-                        .setCustomCacheKey(item.mediaId)
+                        .setCustomCacheKey(if (audio.url.startsWith("file:")) audio.url else item.mediaId)
                         .setMimeType(if (audio.isHls) MimeTypes.APPLICATION_M3U8 else null)
                         .build()
                     val source = factory.createMediaSource(resolved)

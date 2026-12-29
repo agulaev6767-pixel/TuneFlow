@@ -14,23 +14,22 @@ class MusicRepository(
     private val dao: MusicDao,
     val settings: com.example.sociomusic.data.SettingsStore,
     private val audioCache: androidx.media3.datasource.cache.Cache,
-    private val http: okhttp3.OkHttpClient
+    private val http: okhttp3.OkHttpClient,
+    private val offlineDir: java.io.File
 ) {
     val downloaded = dao.downloadedTracks().asTracks()
     suspend fun download(track: Track, onProgress: (Float) -> Unit = {}) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         dao.upsertTrack(track.toEntity())
-        val audio = source.resolveBlocking(track.id, settings.settings.value.audioQuality)
-        require(!audio.isHls) { "Этот поток HLS нельзя сохранить целиком; попробуйте другой источник." }
-        val upstream = androidx.media3.datasource.DefaultHttpDataSource.Factory().setUserAgent(com.example.sociomusic.data.remote.USER_AGENT)
-        val dataSource = androidx.media3.datasource.cache.CacheDataSource.Factory().setCache(audioCache).setUpstreamDataSourceFactory(upstream).createDataSource()
-        val spec = androidx.media3.datasource.DataSpec.Builder().setUri(audio.url).setKey(track.id).build()
-        val writer = androidx.media3.datasource.cache.CacheWriter(dataSource, spec, null) { requestLength, bytesCached, _ -> onProgress(if (requestLength > 0) bytesCached.toFloat()/requestLength else 0f) }
-        writer.cache()
-        dao.markDownloaded(DownloadedTrackEntity(track.id, System.currentTimeMillis(), audio.url))
+        val audio = source.resolveDownload(track, settings.settings.value.audioQuality)
+        val target = offlineFile(track.id)
+        OfflineDownloader(http).save(audio, target, onProgress)
+        dao.markDownloaded(DownloadedTrackEntity(track.id, System.currentTimeMillis(), android.net.Uri.fromFile(target).toString()))
         onProgress(1f)
     }
+    private fun offlineFile(id: String) = java.io.File(offlineDir, java.security.MessageDigest.getInstance("SHA-256")
+        .digest(id.toByteArray()).joinToString("") { "%02x".format(it) } + ".audio")
     fun downloadedStreamBlocking(trackId: String): String? = kotlinx.coroutines.runBlocking { dao.downloadedStream(trackId) }
-    suspend fun removeDownload(trackId: String) { audioCache.removeResource(trackId); dao.removeDownloaded(trackId) }
+    suspend fun removeDownload(trackId: String) { audioCache.removeResource(trackId); offlineFile(trackId).delete(); dao.removeDownloaded(trackId) }
     suspend fun repeatMix(): List<Track> = dao.repeatTracks(System.currentTimeMillis() - 14L*24*60*60*1000).map { it.toTrack() }
     suspend fun nightMix(): List<Track> = dao.nightTracks().map { it.toTrack() }
 
